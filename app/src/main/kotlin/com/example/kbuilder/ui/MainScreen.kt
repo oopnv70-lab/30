@@ -111,6 +111,8 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
     val grantShizuku: () -> Unit = {
         ShizukuManager.requestPermission(SHIZUKU_REQUEST_CODE)
     }
+
+    val openAutoStart: () -> Unit = {
         if (!viewModel.openAutoStartSettings()) {
             Toast.makeText(context, R.string.toast_autostart_failed, Toast.LENGTH_SHORT).show()
         }

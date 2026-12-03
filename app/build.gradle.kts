@@ -18,6 +18,9 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     // 只有 CI 上才注入签名；本地没有这些环境变量时不配置 signingConfig
@@ -53,6 +56,13 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    // PRoot 二进制以 lib*.so 分发，必须解压到 nativeLibraryDir 才能执行
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 }
 
