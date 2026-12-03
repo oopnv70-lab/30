@@ -126,6 +126,7 @@ fun ContainerCard(
     state: HomeUiState,
     onSelectDistro: (String) -> Unit,
     onInstall: () -> Unit,
+    onTest: () -> Unit,
 ) {
     val installed = state.containerState == ContainerState.READY
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -187,17 +188,25 @@ fun ContainerCard(
             }
 
             Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = onInstall,
-                enabled = !installed && !state.installing,
-            ) {
-                Text(
-                    if (state.installing) {
-                        stringResource(R.string.installing)
-                    } else {
-                        stringResource(R.string.install_container)
-                    },
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = onInstall,
+                    enabled = !installed && !state.installing,
+                ) {
+                    Text(
+                        if (state.installing) {
+                            stringResource(R.string.installing)
+                        } else {
+                            stringResource(R.string.install_container)
+                        },
+                    )
+                }
+                if (installed) {
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = onTest, enabled = !state.installing) {
+                        Text(stringResource(R.string.test_container))
+                    }
+                }
             }
         }
     }

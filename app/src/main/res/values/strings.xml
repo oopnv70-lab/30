@@ -49,6 +49,7 @@
     <string name="container_hint">选择发行版，首次安装需下载并解压</string>
     <string name="installed_prefix">已安装：</string>
     <string name="install_container">安装容器</string>
+    <string name="test_container">测试 PRoot</string>
     <string name="installing">部署中…</string>
     <string name="ready">已就绪</string>
     <string name="not_deployed">未部署</string>

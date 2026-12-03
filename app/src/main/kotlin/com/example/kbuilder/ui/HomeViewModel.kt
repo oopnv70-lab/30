@@ -17,6 +17,7 @@ import com.example.kbuilder.core.DeviceSnapshot
 import com.example.kbuilder.core.Distro
 import com.example.kbuilder.core.Distros
 import com.example.kbuilder.core.PermissionsHelper
+import com.example.kbuilder.core.PRootLauncher
 import com.example.kbuilder.core.ToolchainInstaller
 import com.example.kbuilder.core.DownloadMode
 import com.example.kbuilder.core.KernelBranch
@@ -287,6 +288,36 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openAutoStartSettings(): Boolean =
         PermissionsHelper.openAutoStartSettings(getApplication())
+
+    fun testContainer() {
+        val current = _state.value
+        if (current.containerState != ContainerState.READY || current.installing) return
+
+        viewModelScope.launch {
+            _state.update { it.copy(installing = true, message = "正在启动 PRoot…") }
+            val app = getApplication<Application>()
+            val rootfs = ContainerManager.rootfsDir(app)
+            val launcher = PRootLauncher(app)
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    check(launcher.isAvailable()) {
+                        "APK 里没有 proot 二进制，需先由 CI 生成并打包"
+                    }
+                    launcher.run(rootfs, "uname -a; echo PRoot-OK")
+                }
+            }
+            _state.update { state ->
+                val text = result.fold(
+                    onSuccess = { r ->
+                        val tail = r.output.takeLast(400)
+                        if (r.timedOut) "测试超时\n$tail" else "退出码 ${r.exitCode}\n$tail"
+                    },
+                    onFailure = { error -> "测试失败：${error.message}" },
+                )
+                state.copy(installing = false, message = text)
+            }
+        }
+    }
 
     fun installContainer() {
         if (_state.value.installing) return

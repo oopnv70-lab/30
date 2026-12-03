@@ -228,6 +228,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     },
                     onSelectDistro = viewModel::selectDistro,
                     onInstallContainer = viewModel::installContainer,
+                    onTestContainer = viewModel::testContainer,
                     onInstallToolchain = viewModel::installToolchain,
                     onCancelToolchain = viewModel::cancelToolchainInstall,
                 )

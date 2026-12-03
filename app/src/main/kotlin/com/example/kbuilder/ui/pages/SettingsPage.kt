@@ -56,6 +56,7 @@ fun SettingsPage(
     onSelectLanguage: (String) -> Unit,
     onSelectDistro: (String) -> Unit,
     onInstallContainer: () -> Unit,
+    onTestContainer: () -> Unit,
     onInstallToolchain: (List<KernelBranch>) -> Unit,
     onCancelToolchain: () -> Unit,
     modifier: Modifier = Modifier,
@@ -102,6 +103,7 @@ fun SettingsPage(
             state = state,
             onSelectDistro = onSelectDistro,
             onInstall = onInstallContainer,
+            onTest = onTestContainer,
         )
 
         ToolchainCard(
