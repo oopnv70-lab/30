@@ -77,7 +77,7 @@ class KernelDownloader(private val context: Context) {
         mkdir -p /root/kbuild
         cd /root/kbuild
         rm -rf "$dir"
-        git \$SSL_VERIFY clone --depth=1 --single-branch -b "$ackBranch" "${mirror.baseUrl}" "$dir"
+        git ${'$'}SSL_VERIFY clone --depth=1 --single-branch -b "$ackBranch" "${mirror.baseUrl}" "$dir"
         echo "CLONE_READY"
         """.trimIndent()
 
@@ -90,7 +90,7 @@ class KernelDownloader(private val context: Context) {
             cd /root/kbuild
             rm -rf "$dir" /tmp/kb.tar.gz
             if command -v aria2c >/dev/null 2>&1; then
-              aria2c -x16 -s16 -k1M --allow-overwrite=true --auto-file-renaming=false \$CERT_FLAG -o /tmp/kb.tar.gz "$url"
+              aria2c -x16 -s16 -k1M --allow-overwrite=true --auto-file-renaming=false ${'$'}CERT_FLAG -o /tmp/kb.tar.gz "$url"
             else
               echo "aria2 不可用，回退单流下载"
               curl -fL --retry 3 -o /tmp/kb.tar.gz "$url"
