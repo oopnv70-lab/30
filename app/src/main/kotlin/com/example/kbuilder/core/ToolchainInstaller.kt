@@ -39,14 +39,17 @@ class ToolchainInstaller(private val context: Context) {
 
         ProcessGuard.cleanStale(rootfs)
 
-        val script = File(rootfs, "tmp/kb-install.sh")
-        script.parentFile?.mkdirs()
-        script.writeText(buildScript(distroId, branches))
-        script.setExecutable(true, false)
+        val inner = File(rootfs, "tmp/kb-install-inner.sh")
+        inner.parentFile?.mkdirs()
+        inner.writeText(innerScript(distroId, branches))
+        inner.setExecutable(true, false)
+
+        val outer = File(context.filesDir, "kb-install-outer.sh")
+        outer.writeText(outerScript(rootfs))
+        outer.setExecutable(true, false)
 
         // chroot 需要 root；没有 root 时这里会失败，由上层提示
-        val command = "chroot '${rootfs.absolutePath}' /bin/sh /tmp/kb-install.sh"
-        val p = ProcessBuilder("su", "-c", command)
+        val p = ProcessBuilder("su", "-c", "sh '${outer.absolutePath}'")
             .redirectErrorStream(true)
             .start()
         process = p
@@ -61,14 +64,41 @@ class ToolchainInstaller(private val context: Context) {
         check(exit == 0) { "安装脚本退出码 $exit" }
     }
 
-    private fun buildScript(distroId: String, branches: List<KernelBranch>): String {
+    /**
+     * 外层脚本：挂载 /dev、/dev/pts、/proc 后再 chroot。
+     * 缺 /dev/pts 时 dpkg 会报 "Is /dev/pts mounted?"，debconf 也无法初始化。
+     */
+    private fun outerScript(rootfs: File): String = """
+        #!/bin/sh
+        ROOTFS='${rootfs.absolutePath}'
+        pkill -f "chroot ${'$'}ROOTFS" >/dev/null 2>&1 || true
+        mkdir -p "${'$'}ROOTFS/dev" "${'$'}ROOTFS/dev/pts" "${'$'}ROOTFS/proc" "${'$'}ROOTFS/tmp"
+        mount --bind /dev "${'$'}ROOTFS/dev" >/dev/null 2>&1 || true
+        mount -t devpts devpts "${'$'}ROOTFS/dev/pts" >/dev/null 2>&1 || true
+        mount -t proc proc "${'$'}ROOTFS/proc" >/dev/null 2>&1 || true
+        chroot "${'$'}ROOTFS" /bin/sh /tmp/kb-install-inner.sh
+        CODE=${'$'}?
+        umount "${'$'}ROOTFS/dev/pts" >/dev/null 2>&1 || true
+        umount "${'$'}ROOTFS/dev" >/dev/null 2>&1 || true
+        umount "${'$'}ROOTFS/proc" >/dev/null 2>&1 || true
+        exit ${'$'}CODE
+        """.trimIndent()
+
+    private fun innerScript(distroId: String, branches: List<KernelBranch>): String {
         val header = """
             #!/bin/sh
             set -e
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            # 宿主 TMPDIR 在 chroot 内不存在，必须指向容器内的 /tmp
+            export TMPDIR=/tmp
+            export TERM=dumb
+            export DEBIAN_FRONTEND=noninteractive
+            mkdir -p /etc /tmp /dev/pts
             # chroot 不会继承宿主 DNS，不写 resolv.conf 就会解析失败
-            mkdir -p /etc
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\nnameserver 1.1.1.1\n' > /etc/resolv.conf
+            if command -v dpkg >/dev/null 2>&1; then
+              dpkg --configure -a >/dev/null 2>&1 || true
+            fi
         """.trimIndent()
 
         return header + "\n" + branchBlocks(distroId, branches) + "\necho \"TOOLCHAIN_READY\""
@@ -88,6 +118,7 @@ class ToolchainInstaller(private val context: Context) {
                 """
                 |apt-get update -o Acquire::Retries=3
                 |apt-get install -y --no-install-recommends $packages
+                |dpkg --configure -a >/dev/null 2>&1 || true
                 """.trimMargin()
             } else {
                 """
