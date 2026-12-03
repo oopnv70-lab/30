@@ -1,4 +1,4 @@
-name: kernel-arm64
+name: 构建内核与刷机包
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ concurrency:
   group: kernel-${{ github.ref }}
   cancel-in-progress: true
 
-# ↓↓↓ 全部标了「替换」的字段要按目标设备填写，否则只会在 Guard 那一步失败 ↓↓↓
+# ↓↓↓ 全部标了「替换」的字段要按目标设备填写，否则只会在「参数检查」那一步失败 ↓↓↓
 env:
   ARCH: arm64
   KERNEL_REPO: https://github.com/your-org/your-kernel.git   # ← 替换
@@ -31,41 +31,42 @@ env:
 
 jobs:
   build:
+    name: 编译内核
     runs-on: ubuntu-24.04
     timeout-minutes: 360
 
     steps:
-      - name: Guard
+      - name: 参数检查
         run: |
           if [ "$KERNEL_REPO" = "https://github.com/your-org/your-kernel.git" ]; then
             echo "::error::请先在 workflow 的 env 里填写 KERNEL_REPO / KERNEL_REF / DEFCONFIG / IMAGE_NAME / DEVICE"
             exit 1
           fi
 
-      - name: Free disk space
+      - name: 清理磁盘空间
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk
           df -h
 
-      - name: Checkout kernel (shallow)
+      - name: 检出内核源码
         run: |
           git clone --depth=1 --single-branch --branch "$KERNEL_REF" "$KERNEL_REPO" kernel
 
-      - name: Install build dependencies
+      - name: 安装编译依赖
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential bc bison flex libssl-dev libelf-dev \
             python3 perl rsync zip unzip cpio ccache device-tree-compiler
 
-      - name: Cache LLVM toolchain
+      - name: 缓存 LLVM 工具链
         id: llvm-cache
         uses: actions/cache@v4
         with:
           path: llvm
           key: llvm-${{ env.LLVM_VERSION }}-x86_64-v1
 
-      - name: Download LLVM toolchain
+      - name: 下载 LLVM 工具链
         if: steps.llvm-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p llvm
@@ -74,16 +75,16 @@ jobs:
           rm -f /tmp/llvm.tar.xz
           "$PWD/llvm/bin/clang" --version
 
-      - name: Add LLVM to PATH
+      - name: 加入 PATH
         run: echo "$GITHUB_WORKSPACE/llvm/bin" >> "$GITHUB_PATH"
 
-      - name: Setup ccache
+      - name: 配置 ccache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: kernel-${{ env.DEVICE }}-${{ env.DEFCONFIG }}
           max-size: 2G
 
-      - name: Configure
+      - name: 生成配置
         working-directory: kernel
         run: |
           make O=out ARCH=$ARCH LLVM=1 "$DEFCONFIG"
@@ -91,7 +92,7 @@ jobs:
           scripts/config --file out/.config \
             -d DEBUG_INFO -d DEBUG_INFO_DWARF5 -e DEBUG_INFO_NONE
 
-      - name: Build
+      - name: 编译内核
         working-directory: kernel
         run: |
           make O=out ARCH=$ARCH LLVM=1 LLVM_IAS=1 \
@@ -102,7 +103,7 @@ jobs:
                -j"$(nproc)" "$IMAGE_NAME" dtbs
           ls -lh out/arch/arm64/boot/
 
-      - name: Checkout AnyKernel3
+      - name: 检出 AnyKernel3
         uses: actions/checkout@v4
         with:
           repository: osm0sis/AnyKernel3
@@ -110,7 +111,7 @@ jobs:
           path: ak3
           fetch-depth: 1
 
-      - name: Package AnyKernel3
+      - name: 打包刷机包
         working-directory: ak3
         run: |
           cp "$GITHUB_WORKSPACE/kernel/out/arch/arm64/boot/${IMAGE_NAME}" .
@@ -123,7 +124,7 @@ jobs:
           sed -i "s#^device.name1=.*#device.name1=${DEVICE}#" anykernel.sh
           zip -r9 "../AnyKernel3-${DEVICE}-${GITHUB_RUN_NUMBER}.zip" . -x '.git/*' -x '.github/*'
 
-      - name: Upload AnyKernel3 artifact
+      - name: 上传刷机包
         uses: actions/upload-artifact@v4
         with:
           name: anykernel3-${{ env.DEVICE }}-${{ github.sha }}
@@ -131,7 +132,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Create GitHub Release
+      - name: 创建 Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:

@@ -1,4 +1,4 @@
-name: android-apk
+name: 构建 Android APK
 
 on:
   push:
@@ -16,35 +16,36 @@ concurrency:
 
 jobs:
   build:
+    name: 构建 APK
     # 固定发行版，不用 ubuntu-latest（标签会随镜像滚动）
     runs-on: ubuntu-24.04
     timeout-minutes: 60
 
     steps:
-      - name: Checkout
+      - name: 检出代码
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
-      - name: Set up JDK 17
+      - name: 配置 JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       # 仓库暂未提交 gradle-wrapper.jar，用 setup-gradle 指定版本
-      - name: Set up Gradle
+      - name: 配置 Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.9.3'
 
       # runner 预装的 platform 到 37 为止，37.1 需要自己装
-      - name: Install Android platform 37.1
+      - name: 安装 Android 37.1 平台
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
 
       # 有 KEYSTORE_BASE64 就用它；没有就每次随机生成，签名不一致的升级问题由 LSPosed 模块绕过
-      - name: Prepare signing key
+      - name: 准备签名密钥
         run: |
           if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
@@ -64,10 +65,10 @@ jobs:
           echo "RELEASE_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           chmod 600 "$RUNNER_TEMP/release.jks"
 
-      - name: Build release APK (signed)
+      - name: 构建签名 APK
         run: gradle assembleRelease --stacktrace
 
-      - name: Upload APK
+      - name: 上传 APK
         uses: actions/upload-artifact@v4
         with:
           name: apk-${{ github.sha }}
@@ -75,13 +76,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Create GitHub Release
+      - name: 创建 Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: app/build/outputs/apk/release/*.apk
           generate_release_notes: true
 
-      - name: Remove keystore
+      - name: 删除临时密钥
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"

@@ -28,7 +28,7 @@ object PermissionsHelper {
     @SuppressLint("BatteryLife")
     fun requestIgnoreBatteryOptimizations(context: Context): Boolean {
         val intent = Intent(
-            Intent.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
             Uri.parse("package:${context.packageName}"),
         )
         return runCatching { context.startActivity(intent) }.isSuccess
