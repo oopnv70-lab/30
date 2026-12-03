@@ -17,88 +17,114 @@ class KernelDownloader(private val context: Context) {
         check(rootfs.isDirectory) { "容器尚未部署" }
         check(File(rootfs, "bin/sh").exists()) { "容器缺少 /bin/sh" }
 
-        val dirName = "kbuild/${branch.id.replace('.', '_')}"
-        val ackBranch = Toolchains.ackBranch(branch)
+        ProcessGuard.cleanStale(rootfs)
 
-        val script = File(rootfs, "tmp/kb-fetch.sh")
-        script.parentFile?.mkdirs()
-        script.writeText(
-            preamble() + if (mode == DownloadMode.FAST) {
-                fastBody(dirName, ackBranch, mirror)
-            } else {
-                standardBody(dirName, ackBranch, mirror)
-            },
-        )
-        script.setExecutable(true, false)
+        val dirName = branch.id.replace('.', '_')
+        val hostDir = "/data/local/tmp/kbuild/$dirName"
+        val bindDir = "${rootfs.absolutePath}/root/kbuild/$dirName"
 
-        val command = "chroot '${rootfs.absolutePath}' /bin/sh /tmp/kb-fetch.sh"
-        val process = ProcessBuilder("su", "-c", command)
+        val inner = File(rootfs, "tmp/kb-fetch-inner.sh")
+        inner.parentFile?.mkdirs()
+        inner.writeText(innerScript(mirror, branch, mode, dirName))
+        inner.setExecutable(true, false)
+
+        val outer = File(context.filesDir, "kb-fetch-outer.sh")
+        outer.writeText(outerScript(rootfs, hostDir, bindDir))
+        outer.setExecutable(true, false)
+
+        val process = ProcessBuilder("su", "-c", "sh '${outer.absolutePath}'")
             .redirectErrorStream(true)
             .start()
-
         process.inputStream.bufferedReader().useLines { lines ->
             lines.forEach(onLine)
         }
-
         val exit = process.waitFor()
+        ProcessGuard.cleanStale(rootfs)
         check(exit == 0) { "下载脚本退出码 $exit" }
 
-        File(rootfs, "root/$dirName").also {
-            check(it.isDirectory) { "源码目录不存在：$it" }
+        File(hostDir).also {
+            check(it.isDirectory) { "源码目录不存在：$hostDir" }
         }
     }
 
-    /** 所有下载脚本共用的前置：DNS、CA 证书，缺证书时降级为不校验并打印警告。 */
-    private fun preamble(): String = """
+    /**
+     * 外层脚本由 root 在宿主上执行：清理残留进程、绑定 /data/local/tmp 目录、再 chroot 执行内层脚本，
+     * 结束后无论如何都解绑。
+     */
+    private fun outerScript(rootfs: File, hostDir: String, bindDir: String): String = """
         #!/bin/sh
-        set -e
-        export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-        mkdir -p /etc
-        printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\nnameserver 1.1.1.1\n' > /etc/resolv.conf
-        if [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then
-          if command -v apk >/dev/null 2>&1; then
-            apk add --no-cache ca-certificates >/dev/null 2>&1 || true
-          elif command -v apt-get >/dev/null 2>&1; then
-            apt-get update >/dev/null 2>&1 || true
-            apt-get install -y ca-certificates >/dev/null 2>&1 || true
-          fi
-        fi
-        if [ -s /etc/ssl/certs/ca-certificates.crt ]; then
-          SSL_VERIFY=''
-          CERT_FLAG=''
+        ROOTFS='${rootfs.absolutePath}'
+        HOST='$hostDir'
+        BIND='$bindDir'
+        pkill -f "chroot ${'$'}ROOTFS" >/dev/null 2>&1 || true
+        umount "${'$'}BIND" >/dev/null 2>&1 || true
+        mkdir -p "${'$'}HOST" "${'$'}(dirname "${'$'}BIND")" "${'$'}BIND"
+        if mount --bind "${'$'}HOST" "${'$'}BIND" >/dev/null 2>&1; then
+          echo "源码目录：${'$'}HOST（已绑定进容器）"
         else
-          echo "警告：容器缺少 CA 证书，本次临时关闭 HTTPS 校验"
-          SSL_VERIFY='-c http.sslVerify=false'
-          CERT_FLAG='--check-certificate=false'
+          echo "bind mount 失败，源码将留在容器内目录"
         fi
-        """.trimIndent() + "\n"
-
-    private fun standardBody(dir: String, ackBranch: String, mirror: KernelMirror): String = """
-        mkdir -p /root/kbuild
-        cd /root/kbuild
-        rm -rf "$dir"
-        git ${'$'}SSL_VERIFY clone --depth=1 --single-branch -b "$ackBranch" "${mirror.baseUrl}" "$dir"
-        echo "CLONE_READY"
+        chroot "${'$'}ROOTFS" /bin/sh /tmp/kb-fetch-inner.sh
+        CODE=${'$'}?
+        umount "${'$'}BIND" >/dev/null 2>&1 || true
+        exit ${'$'}CODE
         """.trimIndent()
 
-    private fun fastBody(dir: String, ackBranch: String, mirror: KernelMirror): String {
-        val url = KernelSources.archiveUrl(mirror, ackBranch)
-        // GitHub 的 tarball 带一层 <repo>-<branch> 目录，gitiles 的 +archive 没有
-        val strip = if (mirror.id == "github") "--strip-components=1" else ""
-        return """
-            mkdir -p /root/kbuild
-            cd /root/kbuild
-            rm -rf "$dir" /tmp/kb.tar.gz
-            if command -v aria2c >/dev/null 2>&1; then
-              aria2c -x16 -s16 -k1M --allow-overwrite=true --auto-file-renaming=false ${'$'}CERT_FLAG -o /tmp/kb.tar.gz "$url"
-            else
-              echo "aria2 不可用，回退单流下载"
-              curl -fL --retry 3 -o /tmp/kb.tar.gz "$url"
+    private fun innerScript(
+        mirror: KernelMirror,
+        branch: KernelBranch,
+        mode: DownloadMode,
+        dirName: String,
+    ): String {
+        val ackBranch = Toolchains.ackBranch(branch)
+        val preamble = """
+            #!/bin/sh
+            set -e
+            export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            mkdir -p /etc
+            printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\nnameserver 1.1.1.1\n' > /etc/resolv.conf
+            if [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then
+              if command -v apk >/dev/null 2>&1; then
+                apk add --no-cache ca-certificates >/dev/null 2>&1 || true
+              elif command -v apt-get >/dev/null 2>&1; then
+                apt-get update >/dev/null 2>&1 || true
+                apt-get install -y ca-certificates >/dev/null 2>&1 || true
+              fi
             fi
-            mkdir -p "$dir"
-            tar -xzf /tmp/kb.tar.gz -C "$dir" $strip
-            rm -f /tmp/kb.tar.gz
-            echo "FAST_READY"
+            if [ -s /etc/ssl/certs/ca-certificates.crt ]; then
+              SSL_VERIFY=''
+              CERT_FLAG=''
+            else
+              echo "警告：容器缺少 CA 证书，本次临时关闭 HTTPS 校验"
+              SSL_VERIFY='-c http.sslVerify=false'
+              CERT_FLAG='--check-certificate=false'
+            fi
+            mkdir -p /root/kbuild/$dirName
+            cd /root/kbuild/$dirName
+            find . -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
             """.trimIndent()
+
+        val body = if (mode == DownloadMode.FAST) {
+            val url = KernelSources.archiveUrl(mirror, ackBranch)
+            val strip = if (mirror.id == "github") "--strip-components=1" else ""
+            """
+            |if command -v aria2c >/dev/null 2>&1; then
+            |  aria2c -x16 -s16 -k1M --allow-overwrite=true --auto-file-renaming=false ${'$'}CERT_FLAG -o /tmp/kb.tar.gz "$url"
+            |else
+            |  echo "aria2 不可用，回退单流下载"
+            |  curl -fL --retry 3 -o /tmp/kb.tar.gz "$url"
+            |fi
+            |tar -xzf /tmp/kb.tar.gz -C . $strip
+            |rm -f /tmp/kb.tar.gz
+            |echo "FAST_READY"
+            """.trimMargin()
+        } else {
+            """
+            |git ${'$'}SSL_VERIFY clone --depth=1 --single-branch -b "$ackBranch" "${mirror.baseUrl}" .
+            |echo "CLONE_READY"
+            """.trimMargin()
+        }
+
+        return preamble + "\n" + body
     }
 }

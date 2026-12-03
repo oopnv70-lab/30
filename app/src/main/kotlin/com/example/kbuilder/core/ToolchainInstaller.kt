@@ -19,6 +19,7 @@ class ToolchainInstaller(private val context: Context) {
     fun cancel(rootfs: File, branches: List<KernelBranch>) {
         process?.destroyForcibly()
         process = null
+        ProcessGuard.cleanStale(rootfs)
         branches.forEach { branch ->
             if (!isInstalled(rootfs, branch)) {
                 File(rootfs, "$TOOLCHAIN_DIR/${branch.id}").deleteRecursively()
@@ -35,6 +36,8 @@ class ToolchainInstaller(private val context: Context) {
         check(rootfs.isDirectory) { "容器尚未部署" }
         check(File(rootfs, "bin/sh").exists()) { "容器缺少 /bin/sh" }
         check(branches.isNotEmpty()) { "没有选择要安装的内核分支" }
+
+        ProcessGuard.cleanStale(rootfs)
 
         val script = File(rootfs, "tmp/kb-install.sh")
         script.parentFile?.mkdirs()
@@ -54,6 +57,7 @@ class ToolchainInstaller(private val context: Context) {
 
         val exit = p.waitFor()
         process = null
+        ProcessGuard.cleanStale(rootfs)
         check(exit == 0) { "安装脚本退出码 $exit" }
     }
 
