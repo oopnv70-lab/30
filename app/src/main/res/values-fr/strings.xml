@@ -62,6 +62,13 @@
     <string name="guide_grant">Accorder les notifications</string>
     <string name="skip">Passer</string>
 
+    <string name="storage_title">Espace insuffisant</string>
+    <string name="storage_message">Compiler un noyau nécessite au moins 20 Go libres ; %1$s disponible actuellement.</string>
+    <string name="storage_recheck">Vérifier à nouveau</string>
+    <string name="language_switching">Changement de langue…</string>
+    <string name="toast_battery_failed">Impossible d\'ouvrir directement le réglage de batterie ; utilisez les paramètres système</string>
+    <string name="toast_autostart_failed">Impossible d\'ouvrir le réglage de démarrage automatique ; utilisez les paramètres système</string>
+
     <string name="tasks_empty">Aucune tâche. La progression et les journaux apparaîtront ici après une compilation.</string>
     <string name="dependencies">Dépendances de compilation</string>
     <string name="dependencies_hint">Choisissez les chaînes d\'outils selon la version du noyau ; le raccordement arrive dans une version ultérieure</string>

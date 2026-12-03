@@ -62,6 +62,13 @@
     <string name="guide_grant">Grant notifications</string>
     <string name="skip">Skip</string>
 
+    <string name="storage_title">Not enough storage</string>
+    <string name="storage_message">Building a kernel needs at least 20 GB free; currently %1$s available.</string>
+    <string name="storage_recheck">Check again</string>
+    <string name="language_switching">Switching language…</string>
+    <string name="toast_battery_failed">Unable to open battery settings directly; please use system settings</string>
+    <string name="toast_autostart_failed">Unable to open auto-start settings; please use system settings</string>
+
     <string name="tasks_empty">No tasks yet. Build progress and logs will appear here once a kernel build starts.</string>
     <string name="dependencies">Toolchain dependencies</string>
     <string name="dependencies_hint">Choose toolchains by kernel version; wiring is coming in a later version</string>

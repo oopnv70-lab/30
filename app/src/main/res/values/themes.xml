@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- AppCompatActivity 需要 AppCompat 主题；界面本身由 Compose 绘制 -->
-    <style name="Theme.Kbuilder" parent="Theme.AppCompat.DayNight.NoActionBar" />
+    <!-- AppCompatActivity 需要 AppCompat 主题；窗口背景用主题色，避免语言切换重建时闪黑 -->
+    <style name="Theme.Kbuilder" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
 </resources>

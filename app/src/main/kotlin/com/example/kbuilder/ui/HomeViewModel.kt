@@ -2,6 +2,7 @@ package com.example.kbuilder.ui
 
 import android.app.Application
 import android.content.Context
+import android.os.StatFs
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
@@ -33,10 +34,16 @@ data class HomeUiState(
     val batteryIgnoring: Boolean = false,
     val showGuide: Boolean = false,
     val language: String = "zh",
+    val availableStorageBytes: Long = 0,
+    val storageEnough: Boolean = true,
     val loading: Boolean = true,
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
+
+    companion object {
+        private const val REQUIRED_STORAGE_BYTES = 20L * 1024L * 1024L * 1024L
+    }
 
     private val prefs = application.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -52,6 +59,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             )
             val containerState = ContainerManager.state(getApplication())
             val installedId = ContainerManager.installedDistroId(getApplication())
+            val availableStorage = StatFs(getApplication<Application>().filesDir.absolutePath).availableBytes
+            val storageEnough = availableStorage >= REQUIRED_STORAGE_BYTES
 
             _state.update {
                 it.copy(
@@ -62,6 +71,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     batteryIgnoring = PermissionsHelper.isIgnoringBatteryOptimizations(getApplication()),
                     showGuide = !prefs.getBoolean("guide_dismissed", false),
                     language = prefs.getString(KEY_LANGUAGE, "zh") ?: "zh",
+                    availableStorageBytes = availableStorage,
+                    storageEnough = storageEnough,
                     loading = false,
                 )
             }
@@ -83,13 +94,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(language = tag) }
     }
 
-    fun requestBatteryOptimization() {
+    fun requestBatteryOptimization(): Boolean =
         PermissionsHelper.requestIgnoreBatteryOptimizations(getApplication())
-    }
 
-    fun openAutoStartSettings() {
+    fun openAutoStartSettings(): Boolean =
         PermissionsHelper.openAutoStartSettings(getApplication())
-    }
 
     fun installContainer() {
         if (_state.value.installing) return
