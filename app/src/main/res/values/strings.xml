@@ -89,4 +89,7 @@
     <string name="download_kernel">下载内核源码</string>
     <string name="downloading">下载中…</string>
     <string name="kernel_ready">源码已就绪</string>
+    <string name="mode_standard">标准模式（git clone）</string>
+    <string name="mode_fast">快速模式（aria2 多线程）</string>
+    <string name="mode_hint">快速模式下载 tar 包，不支持增量更新</string>
 </resources>

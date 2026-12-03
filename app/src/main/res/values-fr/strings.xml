@@ -89,4 +89,7 @@
     <string name="download_kernel">Télécharger la source du noyau</string>
     <string name="downloading">Téléchargement…</string>
     <string name="kernel_ready">Source prête</string>
+    <string name="mode_standard">Standard (git clone)</string>
+    <string name="mode_fast">Rapide (aria2 multithread)</string>
+    <string name="mode_hint">Le mode rapide télécharge une archive tar ; pas de mises à jour incrémentielles</string>
 </resources>

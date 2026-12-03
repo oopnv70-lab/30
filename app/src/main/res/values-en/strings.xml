@@ -89,4 +89,7 @@
     <string name="download_kernel">Download kernel source</string>
     <string name="downloading">Downloading…</string>
     <string name="kernel_ready">Source ready</string>
+    <string name="mode_standard">Standard (git clone)</string>
+    <string name="mode_fast">Fast (aria2 multi-threaded)</string>
+    <string name="mode_hint">Fast mode downloads a tarball; no incremental updates</string>
 </resources>

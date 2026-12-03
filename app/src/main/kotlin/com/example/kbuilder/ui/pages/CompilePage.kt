@@ -31,6 +31,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.example.kbuilder.R
+import com.example.kbuilder.core.DownloadMode
 import com.example.kbuilder.core.KernelSources
 import com.example.kbuilder.ui.HomeUiState
 import com.example.kbuilder.ui.components.ContainerCard
@@ -42,6 +43,7 @@ fun CompilePage(
     onSelectDistro: (String) -> Unit,
     onInstall: () -> Unit,
     onSelectMirror: (String) -> Unit,
+    onSelectMode: (DownloadMode) -> Unit,
     onDownload: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -101,6 +103,34 @@ fun CompilePage(
                         }
                     }
                 }
+
+                Spacer(Modifier.height(8.dp))
+                DownloadMode.entries.forEach { mode ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !state.downloading) { onSelectMode(mode) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = state.downloadMode == mode,
+                            onClick = { onSelectMode(mode) },
+                            enabled = !state.downloading,
+                        )
+                        Text(
+                            text = stringResource(
+                                if (mode == DownloadMode.FAST) R.string.mode_fast else R.string.mode_standard,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.mode_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
 
                 Spacer(Modifier.height(8.dp))
                 Text(

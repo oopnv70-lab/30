@@ -48,4 +48,13 @@ object KernelSources {
     val default: KernelMirror = mirrors.first()
 
     fun find(id: String?): KernelMirror = mirrors.firstOrNull { it.id == id } ?: default
+
+    /**
+     * tarball 地址：GitHub 用 codeload 的 archive 路径，gitiles 类镜像用 +archive。
+     * 两者解压后的目录层级不同，下载器会按 mirror.id 区分。
+     */
+    fun archiveUrl(mirror: KernelMirror, ackBranch: String): String = when (mirror.id) {
+        "github" -> "https://github.com/aosp-mirror/kernel_common/archive/refs/heads/$ackBranch.tar.gz"
+        else -> "${mirror.baseUrl}/+archive/refs/heads/$ackBranch.tar.gz"
+    }
 }

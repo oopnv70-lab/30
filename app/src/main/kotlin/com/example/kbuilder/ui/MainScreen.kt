@@ -207,6 +207,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onSelectDistro = viewModel::selectDistro,
                     onInstall = viewModel::installContainer,
                     onSelectMirror = viewModel::selectMirror,
+                    onSelectMode = viewModel::selectDownloadMode,
                     onDownload = viewModel::downloadKernel,
                 )
 

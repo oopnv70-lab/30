@@ -18,6 +18,7 @@ import com.example.kbuilder.core.Distro
 import com.example.kbuilder.core.Distros
 import com.example.kbuilder.core.PermissionsHelper
 import com.example.kbuilder.core.ToolchainInstaller
+import com.example.kbuilder.core.DownloadMode
 import com.example.kbuilder.core.KernelBranch
 import com.example.kbuilder.core.KernelDownloader
 import com.example.kbuilder.core.KernelSources
@@ -45,6 +46,7 @@ data class HomeUiState(
     val toolchainInstalled: Boolean = false,
     val toolchainLog: String = "",
     val mirrorId: String = KernelSources.default.id,
+    val downloadMode: DownloadMode = DownloadMode.STANDARD,
     val downloading: Boolean = false,
     val downloadLog: String = "",
     val kernelDownloaded: Boolean = false,
@@ -160,6 +162,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(mirrorId = id) }
     }
 
+    fun selectDownloadMode(mode: DownloadMode) {
+        _state.update { it.copy(downloadMode = mode) }
+    }
+
     fun downloadKernel() {
         val current = _state.value
         if (current.downloading) return
@@ -174,11 +180,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
         val mirror = KernelSources.find(current.mirrorId)
         val branch = current.toolchainBranch
+        val mode = current.downloadMode
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(downloading = true, downloadLog = "") }
             val app = getApplication<Application>()
             val rootfs = ContainerManager.rootfsDir(app)
-            val result = KernelDownloader(app).download(rootfs, mirror, branch) { line ->
+            val result = KernelDownloader(app).download(rootfs, mirror, branch, mode) { line ->
                 _state.update {
                     it.copy(downloadLog = (it.downloadLog + "\n" + line).takeLast(8000))
                 }
