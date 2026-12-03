@@ -5,8 +5,12 @@ plugins {
 
 android {
     namespace = "com.example.kbuilder"
-    // 若 CI 报 Compose 需要更高 compileSdk，先改这一行
-    compileSdk = 37
+    // Compose 1.13（BOM 2026.11.01）要求 37.1；旧的 compileSdk = 37 会被当成 37.0
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.example.kbuilder"

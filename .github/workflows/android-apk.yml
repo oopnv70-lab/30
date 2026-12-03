@@ -38,6 +38,11 @@ jobs:
         with:
           gradle-version: '9.9.3'
 
+      # runner 预装的 platform 到 37 为止，37.1 需要自己装
+      - name: Install Android platform 37.1
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
+
       # 有 KEYSTORE_BASE64 就用它；没有就每次随机生成，签名不一致的升级问题由 LSPosed 模块绕过
       - name: Prepare signing key
         run: |
