@@ -19,6 +19,8 @@ import com.example.kbuilder.core.Distros
 import com.example.kbuilder.core.PermissionsHelper
 import com.example.kbuilder.core.ToolchainInstaller
 import com.example.kbuilder.core.KernelBranch
+import com.example.kbuilder.core.KernelDownloader
+import com.example.kbuilder.core.KernelSources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +44,10 @@ data class HomeUiState(
     val toolchainInstalling: Boolean = false,
     val toolchainInstalled: Boolean = false,
     val toolchainLog: String = "",
+    val mirrorId: String = KernelSources.default.id,
+    val downloading: Boolean = false,
+    val downloadLog: String = "",
+    val kernelDownloaded: Boolean = false,
     val loading: Boolean = true,
 )
 
@@ -147,6 +153,52 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 },
             )
             _state.update { it.copy(toolchainInstalling = false) }
+        }
+    }
+
+    fun selectMirror(id: String) {
+        _state.update { it.copy(mirrorId = id) }
+    }
+
+    fun downloadKernel() {
+        val current = _state.value
+        if (current.downloading) return
+        if (current.containerState != ContainerState.READY) {
+            _state.update { it.copy(downloadLog = "请先安装容器") }
+            return
+        }
+        if (current.device?.hasRoot != true) {
+            _state.update { it.copy(downloadLog = "需要 root 权限才能进入容器拉取源码") }
+            return
+        }
+
+        val mirror = KernelSources.find(current.mirrorId)
+        val branch = current.toolchainBranch
+        viewModelScope.launch(Dispatchers.IO) {
+            _state.update { it.copy(downloading = true, downloadLog = "") }
+            val app = getApplication<Application>()
+            val rootfs = ContainerManager.rootfsDir(app)
+            val result = KernelDownloader(app).download(rootfs, mirror, branch) { line ->
+                _state.update {
+                    it.copy(downloadLog = (it.downloadLog + "\n" + line).takeLast(8000))
+                }
+            }
+            result.fold(
+                onSuccess = {
+                    _state.update {
+                        it.copy(
+                            kernelDownloaded = true,
+                            downloadLog = it.downloadLog + "\n源码已就绪",
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _state.update {
+                        it.copy(downloadLog = it.downloadLog + "\n失败：${error.message}")
+                    }
+                },
+            )
+            _state.update { it.copy(downloading = false) }
         }
     }
 

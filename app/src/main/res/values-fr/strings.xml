@@ -85,4 +85,8 @@
     <string name="copy_log">Copier le journal</string>
     <string name="toast_copied">Journal copié</string>
     <string name="source_official_android">Noyau officiel Android (kernel/common)</string>
+    <string name="source_mirror">Source de téléchargement</string>
+    <string name="download_kernel">Télécharger la source du noyau</string>
+    <string name="downloading">Téléchargement…</string>
+    <string name="kernel_ready">Source prête</string>
 </resources>

@@ -206,6 +206,8 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     state = state,
                     onSelectDistro = viewModel::selectDistro,
                     onInstall = viewModel::installContainer,
+                    onSelectMirror = viewModel::selectMirror,
+                    onDownload = viewModel::downloadKernel,
                 )
 
                 else -> TasksPage()

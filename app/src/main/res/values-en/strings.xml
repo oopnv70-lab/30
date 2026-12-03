@@ -85,4 +85,8 @@
     <string name="copy_log">Copy log</string>
     <string name="toast_copied">Log copied</string>
     <string name="source_official_android">Android common kernel (kernel/common)</string>
+    <string name="source_mirror">Download source</string>
+    <string name="download_kernel">Download kernel source</string>
+    <string name="downloading">Downloading…</string>
+    <string name="kernel_ready">Source ready</string>
 </resources>

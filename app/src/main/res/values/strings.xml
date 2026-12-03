@@ -85,4 +85,8 @@
     <string name="copy_log">复制日志</string>
     <string name="toast_copied">日志已复制</string>
     <string name="source_official_android">Android 官方内核（kernel/common）</string>
+    <string name="source_mirror">下载源</string>
+    <string name="download_kernel">下载内核源码</string>
+    <string name="downloading">下载中…</string>
+    <string name="kernel_ready">源码已就绪</string>
 </resources>

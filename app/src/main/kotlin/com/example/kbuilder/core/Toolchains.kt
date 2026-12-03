@@ -50,4 +50,17 @@ object Toolchains {
         )
         return base + extras(branch)
     }
+
+    /** 把 4.9 / 6.6 这类内核版本映射到 Android common kernel 的分支名。 */
+    fun ackBranch(branch: KernelBranch): String = when (branch) {
+        KernelBranch.K4_9 -> "android-4.9"
+        KernelBranch.K4_14 -> "android-4.14"
+        KernelBranch.K4_19 -> "android-4.19"
+        KernelBranch.K5_4 -> "android-5.4"
+        KernelBranch.K5_10 -> "android12-5.10"
+        KernelBranch.K5_15 -> "android13-5.15"
+        KernelBranch.K6_1 -> "android14-6.1"
+        KernelBranch.K6_6 -> "android15-6.6"
+        KernelBranch.K6_12 -> "android16-6.12"
+    }
 }
