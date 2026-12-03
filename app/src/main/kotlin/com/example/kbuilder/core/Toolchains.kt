@@ -14,9 +14,10 @@ object Toolchains {
 
     private val basePackages = listOf(
         "build-base", "make", "bc", "bison", "flex",
-        "openssl-dev", "elfutils-dev", "python3", "perl",
-        "rsync", "zip", "unzip", "xz", "cpio", "dtc", "kmod",
-        "git", "ccache", "bash",
+        "openssl-dev", "elfutils-dev", "ncurses-dev", "linux-headers",
+        "python3", "perl", "rsync", "git", "gnupg", "ccache",
+        "zip", "unzip", "xz", "lz4", "zstd", "cpio", "dtc", "kmod",
+        "bash", "coreutils", "findutils", "grep", "sed", "gawk", "tar", "curl",
     )
 
     private val llvmPackages = listOf("clang", "lld", "llvm")
@@ -34,9 +35,10 @@ object Toolchains {
     fun debianPackages(profile: ToolchainProfile): List<String> {
         val base = listOf(
             "build-essential", "make", "bc", "bison", "flex",
-            "libssl-dev", "libelf-dev", "python3", "perl", "rsync",
-            "zip", "unzip", "xz-utils", "cpio", "device-tree-compiler", "kmod",
-            "git", "ccache",
+            "libssl-dev", "libelf-dev", "libncurses-dev",
+            "python3", "perl", "rsync", "git", "gnupg", "ccache",
+            "zip", "unzip", "xz-utils", "lz4", "zstd", "cpio", "device-tree-compiler", "kmod",
+            "coreutils", "findutils", "grep", "sed", "gawk", "tar", "curl",
         )
         return base + extras(profile)
     }
