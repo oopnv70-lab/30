@@ -54,7 +54,10 @@ class ToolchainInstaller(private val context: Context) {
             set -e
             export DEBIAN_FRONTEND=noninteractive
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-            apt-get update
+            # chroot 不会继承宿主 DNS，不写 resolv.conf 就会解析失败
+            mkdir -p /etc
+            printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\nnameserver 1.1.1.1\n' > /etc/resolv.conf
+            apt-get update -o Acquire::Retries=3
             apt-get install -y --no-install-recommends $joined
             echo "TOOLCHAIN_READY"
             """.trimIndent()
@@ -63,6 +66,9 @@ class ToolchainInstaller(private val context: Context) {
             #!/bin/sh
             set -e
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            # chroot 不会继承宿主 DNS，不写 resolv.conf 就会解析失败
+            mkdir -p /etc
+            printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\nnameserver 1.1.1.1\n' > /etc/resolv.conf
             apk add --no-cache $joined
             echo "TOOLCHAIN_READY"
             """.trimIndent()
