@@ -1,0 +1,90 @@
+name: 构建 PRoot 二进制
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/proot.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: 编译 proot（aarch64）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: 缓存 NDK
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/ndk
+          key: ndk-r28c-linux
+
+      - name: 准备 NDK r28c
+        run: |
+          set -euo pipefail
+          NDK_DIR="$RUNNER_TEMP/ndk/android-ndk-r28c"
+          if [ ! -d "$NDK_DIR" ]; then
+            curl -fsSL -o "$RUNNER_TEMP/ndk.zip" \
+              https://dl.google.com/android/repository/android-ndk-r28c-linux.zip
+            mkdir -p "$RUNNER_TEMP/ndk"
+            unzip -q "$RUNNER_TEMP/ndk.zip" -d "$RUNNER_TEMP/ndk"
+            rm -f "$RUNNER_TEMP/ndk.zip"
+          fi
+          echo "NDK_BIN=$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_ENV"
+          echo "TARGET_CC=aarch64-linux-android26-clang" >> "$GITHUB_ENV"
+
+      # proot 依赖 Samba talloc；静态链接进 proot，避免多带一个 .so
+      - name: 编译 talloc 静态库
+        run: |
+          set -euo pipefail
+          export PATH="$NDK_BIN:$PATH"
+          curl -fsSL -o /tmp/talloc.tar.gz https://download.samba.org/pub/talloc/talloc-2.4.2.tar.gz
+          tar xf /tmp/talloc.tar.gz -C /tmp
+          cd /tmp/talloc-2.4.2
+          ./configure --host=aarch64-linux-android --cross-compile --disable-python \
+            --prefix="$PWD/install" \
+            CC="$TARGET_CC" AR=llvm-ar RANLIB=llvm-ranlib \
+            CFLAGS="-fPIC -O2" LDFLAGS="-fuse-ld=lld"
+          make -j"$(nproc)"
+          make install
+          # 只留静态库，确保 proot 链接的是 .a 而不是 .so
+          rm -f install/lib/libtalloc.so* install/lib/libtalloc.la
+          ls -l install/lib/
+
+      - name: 编译 proot 与 loader
+        run: |
+          set -euo pipefail
+          export PATH="$NDK_BIN:$PATH"
+          git clone --depth 1 https://github.com/termux/proot.git /tmp/proot-src
+          cd /tmp/proot-src/src
+          make CC="$TARGET_CC" \
+            CPPFLAGS="-D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DARG_MAX=131072 -I. -I/tmp/talloc-2.4.2/install/include" \
+            CFLAGS="-Wall -Wextra -O2" \
+            LDFLAGS="-L/tmp/talloc-2.4.2/install/lib -ltalloc -fuse-ld=lld -Wl,-z,noexecstack" \
+            PROOT_UNBUNDLE_LOADER=/proot-loader
+          mkdir -p out
+          cp proot out/libproot.so
+          cp loader/loader out/libproot_loader.so
+          llvm-strip out/libproot.so out/libproot_loader.so
+          file out/libproot.so out/libproot_loader.so
+          ls -lh out/
+
+      - name: 上传二进制
+        uses: actions/upload-artifact@v4
+        with:
+          name: proot-aarch64
+          path: /tmp/proot-src/src/out/
+          if-no-files-found: error
+          retention-days: 30
