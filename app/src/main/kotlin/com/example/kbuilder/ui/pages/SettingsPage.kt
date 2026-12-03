@@ -19,6 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -56,6 +57,7 @@ fun SettingsPage(
     onSelectDistro: (String) -> Unit,
     onInstallContainer: () -> Unit,
     onInstallToolchain: (List<KernelBranch>) -> Unit,
+    onCancelToolchain: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showInstallDialog by remember { mutableStateOf(false) }
@@ -110,6 +112,7 @@ fun SettingsPage(
                     .toSet()
                 showInstallDialog = true
             },
+            onCancel = onCancelToolchain,
         )
     }
 
@@ -135,8 +138,18 @@ fun SettingsPage(
     }
 }
 
+private fun formatDuration(seconds: Int): String = when {
+    seconds <= 0 -> "—"
+    seconds < 60 -> "${seconds}s"
+    else -> "${seconds / 60}m ${seconds % 60}s"
+}
+
 @Composable
-private fun ToolchainCard(state: HomeUiState, onOpenDialog: () -> Unit) {
+private fun ToolchainCard(
+    state: HomeUiState,
+    onOpenDialog: () -> Unit,
+    onCancel: () -> Unit,
+) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
 
@@ -163,19 +176,38 @@ private fun ToolchainCard(state: HomeUiState, onOpenDialog: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = onOpenDialog,
-                enabled = !state.toolchainInstalling,
-            ) {
-                Text(
-                    stringResource(
-                        if (state.toolchainInstalling) {
-                            R.string.toolchain_installing
+            if (state.toolchainInstalling) {
+                LinearProgressIndicator(
+                    progress = {
+                        if (state.toolchainTotal > 0) {
+                            state.toolchainDone.toFloat() / state.toolchainTotal
                         } else {
-                            R.string.toolchain_install
-                        },
-                    ),
+                            0f
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(
+                        R.string.progress_done,
+                        state.toolchainDone,
+                        state.toolchainTotal,
+                    ) + " · " + stringResource(
+                        R.string.eta_remaining,
+                        formatDuration(state.toolchainEtaSeconds),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onCancel) {
+                    Text(stringResource(R.string.cancel_install))
+                }
+            } else {
+                Button(onClick = onOpenDialog) {
+                    Text(stringResource(R.string.toolchain_install))
+                }
             }
 
             if (state.toolchainLog.isNotEmpty()) {

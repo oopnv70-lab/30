@@ -3,6 +3,7 @@ package com.example.kbuilder.ui
 import android.Manifest
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -112,6 +113,9 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // 系统返回键：在设置页时退回主界面，而不是直接退出应用
+    BackHandler(enabled = showSettings) { showSettings = false }
+
     LaunchedEffect(Unit) { viewModel.refresh() }
 
     if (state.showGuide) {
@@ -137,16 +141,24 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                         },
                     )
                 },
+                navigationIcon = {
+                    if (showSettings) {
+                        IconButton(onClick = { showSettings = false }) {
+                            Icon(
+                                imageVector = Icons.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.back),
+                            )
+                        }
+                    }
+                },
                 actions = {
-                    IconButton(onClick = { showSettings = !showSettings }) {
-                        Icon(
-                            imageVector = if (showSettings) {
-                                Icons.Filled.ArrowBack
-                            } else {
-                                Icons.Filled.Settings
-                            },
-                            contentDescription = stringResource(R.string.settings),
-                        )
+                    if (!showSettings) {
+                        IconButton(onClick = { showSettings = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.Settings,
+                                contentDescription = stringResource(R.string.settings),
+                            )
+                        }
                     }
                 },
             )
@@ -201,6 +213,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onSelectDistro = viewModel::selectDistro,
                     onInstallContainer = viewModel::installContainer,
                     onInstallToolchain = viewModel::installToolchain,
+                    onCancelToolchain = viewModel::cancelToolchainInstall,
                 )
 
                 tab == AppTab.HOME -> HomePage(
@@ -215,6 +228,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     state = state,
                     onSelectMirror = viewModel::selectMirror,
                     onSelectBranch = viewModel::selectToolchainBranch,
+                    onSelectFamily = viewModel::selectFamily,
                     onSelectMode = viewModel::selectDownloadMode,
                     onDownload = viewModel::downloadKernel,
                 )

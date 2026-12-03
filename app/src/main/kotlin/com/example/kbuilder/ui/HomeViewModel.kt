@@ -20,6 +20,8 @@ import com.example.kbuilder.core.PermissionsHelper
 import com.example.kbuilder.core.ToolchainInstaller
 import com.example.kbuilder.core.DownloadMode
 import com.example.kbuilder.core.KernelBranch
+import com.example.kbuilder.core.KernelFamily
+import com.example.kbuilder.core.Toolchains
 import com.example.kbuilder.core.KernelDownloader
 import com.example.kbuilder.core.KernelSources
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +44,12 @@ data class HomeUiState(
     val availableStorageBytes: Long = 0,
     val storageEnough: Boolean = true,
     val toolchainBranch: KernelBranch = KernelBranch.K6_6,
+    val downloadFamily: KernelFamily = KernelFamily.FAMILY_6,
     val toolchainInstalling: Boolean = false,
+    val toolchainTotal: Int = 0,
+    val toolchainDone: Int = 0,
+    val toolchainEtaSeconds: Int = 0,
+    val installingBranches: List<KernelBranch> = emptyList(),
     val installedBranches: Set<String> = emptySet(),
     val toolchainLog: String = "",
     val mirrorId: String = KernelSources.default.id,
@@ -54,6 +61,8 @@ data class HomeUiState(
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
+
+    private var toolchainInstaller: ToolchainInstaller? = null
 
     companion object {
         private const val REQUIRED_STORAGE_BYTES = 20L * 1024L * 1024L * 1024L
@@ -95,6 +104,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     availableStorageBytes = availableStorage,
                     storageEnough = storageEnough,
                     installedBranches = installed,
+                    downloadFamily = it.toolchainBranch.family,
                     loading = false,
                 )
             }
@@ -120,6 +130,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(toolchainBranch = branch) }
     }
 
+    fun selectFamily(family: KernelFamily) {
+        val current = _state.value.toolchainBranch
+        val branch = if (current.family == family) {
+            current
+        } else {
+            Toolchains.branchesOf(family).first()
+        }
+        _state.update { it.copy(downloadFamily = family, toolchainBranch = branch) }
+    }
+
     fun installToolchain(branches: List<KernelBranch>) {
         val current = _state.value
         if (current.toolchainInstalling) return
@@ -134,11 +154,41 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            _state.update { it.copy(toolchainInstalling = true, toolchainLog = "") }
+            _state.update {
+                it.copy(
+                    toolchainInstalling = true,
+                    toolchainLog = "",
+                    toolchainTotal = branches.size,
+                    toolchainDone = 0,
+                    toolchainEtaSeconds = 0,
+                    installingBranches = branches,
+                )
+            }
             val app = getApplication<Application>()
             val rootfs = ContainerManager.rootfsDir(app)
             val distroId = ContainerManager.installedDistroId(app) ?: "alpine"
-            val result = ToolchainInstaller(app).install(rootfs, distroId, branches) { line ->
+            val installer = ToolchainInstaller(app)
+            toolchainInstaller = installer
+            val startedAt = System.currentTimeMillis()
+            val result = installer.install(rootfs, distroId, branches) { line ->
+                val match = Regex("PROGRESS (\\d+)/(\\d+)").find(line)
+                if (match != null) {
+                    val done = match.groupValues[1].toIntOrNull() ?: 0
+                    val total = match.groupValues[2].toIntOrNull() ?: 0
+                    val elapsed = (System.currentTimeMillis() - startedAt) / 1000
+                    val eta = if (done > 0 && total > done) {
+                        (elapsed / done) * (total - done)
+                    } else {
+                        0L
+                    }
+                    _state.update {
+                        it.copy(
+                            toolchainDone = done,
+                            toolchainTotal = total,
+                            toolchainEtaSeconds = eta.toInt(),
+                        )
+                    }
+                }
                 _state.update {
                     it.copy(toolchainLog = (it.toolchainLog + "\n" + line).takeLast(8000))
                 }
@@ -158,7 +208,22 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 },
             )
+            toolchainInstaller = null
             _state.update { it.copy(toolchainInstalling = false) }
+        }
+    }
+
+    fun cancelToolchainInstall() {
+        val installer = toolchainInstaller ?: return
+        val app = getApplication<Application>()
+        val rootfs = ContainerManager.rootfsDir(app)
+        installer.cancel(rootfs, _state.value.installingBranches)
+        toolchainInstaller = null
+        _state.update {
+            it.copy(
+                toolchainInstalling = false,
+                toolchainLog = it.toolchainLog + "\n已取消安装，并清理未完成的目录",
+            )
         }
     }
 

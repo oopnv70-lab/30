@@ -7,6 +7,10 @@
     <string name="nav_compile">编译</string>
     <string name="nav_tasks">任务</string>
     <string name="settings">设置</string>
+    <string name="back">返回</string>
+    <string name="family_4x">4 系内核</string>
+    <string name="family_5x">5 系内核</string>
+    <string name="family_6x">6 系内核</string>
 
     <string name="language">语言</string>
     <string name="language_zh">中文</string>
@@ -100,4 +104,7 @@
     <string name="install_selected">安装选中项</string>
     <string name="cancel">取消</string>
     <string name="space_hint">每个内核分支安装到独立目录，会额外占用存储</string>
+    <string name="cancel_install">取消安装</string>
+    <string name="eta_remaining">预计剩余 %1$s</string>
+    <string name="progress_done">已完成 %1$d / %2$d</string>
 </resources>

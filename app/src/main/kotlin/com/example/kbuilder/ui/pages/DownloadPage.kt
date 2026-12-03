@@ -33,14 +33,26 @@ import androidx.compose.ui.unit.dp
 import com.example.kbuilder.R
 import com.example.kbuilder.core.DownloadMode
 import com.example.kbuilder.core.KernelBranch
+import com.example.kbuilder.core.KernelFamily
 import com.example.kbuilder.core.KernelSources
+import com.example.kbuilder.core.Toolchains
 import com.example.kbuilder.ui.HomeUiState
+
+@Composable
+private fun familyLabel(family: KernelFamily): String = stringResource(
+    when (family) {
+        KernelFamily.FAMILY_4 -> R.string.family_4x
+        KernelFamily.FAMILY_5 -> R.string.family_5x
+        KernelFamily.FAMILY_6 -> R.string.family_6x
+    },
+)
 
 @Composable
 fun DownloadPage(
     state: HomeUiState,
     onSelectMirror: (String) -> Unit,
     onSelectBranch: (KernelBranch) -> Unit,
+    onSelectFamily: (KernelFamily) -> Unit,
     onSelectMode: (DownloadMode) -> Unit,
     onDownload: () -> Unit,
     modifier: Modifier = Modifier,
@@ -68,7 +80,28 @@ fun DownloadPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
-                KernelBranch.entries.forEach { branch ->
+                KernelFamily.entries.forEach { family ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !state.downloading) { onSelectFamily(family) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = state.downloadFamily == family,
+                            onClick = { onSelectFamily(family) },
+                            enabled = !state.downloading,
+                        )
+                        Text(
+                            text = familyLabel(family),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+                Toolchains.branchesOf(state.downloadFamily).forEach { branch ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

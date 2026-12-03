@@ -9,8 +9,22 @@ class ToolchainInstaller(private val context: Context) {
         private const val TOOLCHAIN_DIR = "root/toolchains"
     }
 
+    @Volatile
+    private var process: Process? = null
+
     fun isInstalled(rootfs: File, branch: KernelBranch): Boolean =
         File(rootfs, "$TOOLCHAIN_DIR/${branch.id}/.installed").exists()
+
+    /** 取消当前安装并清理未完成的目录。 */
+    fun cancel(rootfs: File, branches: List<KernelBranch>) {
+        process?.destroyForcibly()
+        process = null
+        branches.forEach { branch ->
+            if (!isInstalled(rootfs, branch)) {
+                File(rootfs, "$TOOLCHAIN_DIR/${branch.id}").deleteRecursively()
+            }
+        }
+    }
 
     fun install(
         rootfs: File,
@@ -29,15 +43,17 @@ class ToolchainInstaller(private val context: Context) {
 
         // chroot 需要 root；没有 root 时这里会失败，由上层提示
         val command = "chroot '${rootfs.absolutePath}' /bin/sh /tmp/kb-install.sh"
-        val process = ProcessBuilder("su", "-c", command)
+        val p = ProcessBuilder("su", "-c", command)
             .redirectErrorStream(true)
             .start()
+        process = p
 
-        process.inputStream.bufferedReader().useLines { lines ->
+        p.inputStream.bufferedReader().useLines { lines ->
             lines.forEach(onLine)
         }
 
-        val exit = process.waitFor()
+        val exit = p.waitFor()
+        process = null
         check(exit == 0) { "安装脚本退出码 $exit" }
     }
 
@@ -51,48 +67,43 @@ class ToolchainInstaller(private val context: Context) {
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\nnameserver 1.1.1.1\n' > /etc/resolv.conf
         """.trimIndent()
 
-        return if (distroId == "ubuntu") {
-            ubuntuScript(header, branches)
-        } else {
-            alpineScript(header, branches)
-        }
+        return header + "\n" + branchBlocks(distroId, branches) + "\necho \"TOOLCHAIN_READY\""
     }
 
-    /**
-     * Alpine 的 apk 支持 --root，每个内核分支各装到 /root/toolchains/<branch>，
-     * 包数据库与文件互不干扰，代价是每个目录都有一份完整副本。
-     */
-    private fun alpineScript(header: String, branches: List<KernelBranch>): String {
-        val body = branches.joinToString("\n") { branch ->
-            val packages = Toolchains.alpinePackages(branch).joinToString(" ")
-            """
-            |echo "=== 安装 ${branch.label} ==="
-            |mkdir -p /root/toolchains/${branch.id}
-            |cp /etc/apk/repositories /root/toolchains/${branch.id}/ 2>/dev/null || true
-            |apk --root /root/toolchains/${branch.id} --initdb add --no-cache $packages
-            |touch /root/toolchains/${branch.id}/.installed
-            |echo "=== ${branch.label} 完成 ==="
-            """.trimMargin()
-        }
-        return "$header\n$body\necho \"TOOLCHAIN_READY\""
-    }
+    private fun branchBlocks(distroId: String, branches: List<KernelBranch>): String {
+        val total = branches.size
+        return branches.mapIndexed { index, branch ->
+            val step = index + 1
+            val dir = "/root/toolchains/${branch.id}"
+            val packages = if (distroId == "ubuntu") {
+                Toolchains.debianPackages(branch).joinToString(" ")
+            } else {
+                Toolchains.alpinePackages(branch).joinToString(" ")
+            }
+            val installCommand = if (distroId == "ubuntu") {
+                """
+                |apt-get update -o Acquire::Retries=3
+                |apt-get install -y --no-install-recommends $packages
+                """.trimMargin()
+            } else {
+                """
+                |mkdir -p $dir
+                |cp /etc/apk/repositories $dir/ 2>/dev/null || true
+                |apk --root $dir --initdb add --no-cache $packages
+                """.trimMargin()
+            }
 
-    /**
-     * Debian/Ubuntu 的 apt 不支持装到任意根目录，只能装进容器本身；
-     * 多个分支会在同一环境里叠加安装，界面里会提示这一点。
-     */
-    private fun ubuntuScript(header: String, branches: List<KernelBranch>): String {
-        val body = branches.joinToString("\n") { branch ->
-            val packages = Toolchains.debianPackages(branch).joinToString(" ")
             """
-            |echo "=== 安装 ${branch.label} ==="
-            |apt-get update -o Acquire::Retries=3
-            |apt-get install -y --no-install-recommends $packages
-            |mkdir -p /root/toolchains/${branch.id}
-            |touch /root/toolchains/${branch.id}/.installed
-            |echo "=== ${branch.label} 完成 ==="
+            |if [ -f $dir/.installed ]; then
+            |  echo "PROGRESS $step/$total 跳过 ${branch.label}（已安装）"
+            |else
+            |  echo "PROGRESS $step/$total 开始 ${branch.label}"
+            |$installCommand
+            |  mkdir -p $dir
+            |  touch $dir/.installed
+            |  echo "PROGRESS $step/$total 完成 ${branch.label}"
+            |fi
             """.trimMargin()
-        }
-        return "$header\n$body\necho \"TOOLCHAIN_READY\""
+        }.joinToString("\n")
     }
 }
