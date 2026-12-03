@@ -1,0 +1,35 @@
+# 凭据 —— 绝不入库
+GitHub令牌
+*令牌*
+*.keystore
+*.jks
+keystore.properties
+.env
+.env.*
+
+# Android 构建产物
+build/
+.gradle/
+local.properties
+*.apk
+*.aab
+*.idsig
+
+# 内核构建产物
+out/
+*.img
+Image
+Image.gz
+Image.gz-dtb
+*.dtb
+*.ko
+
+# 刷机包
+AnyKernel3/*.zip
+*.zip
+
+# 编辑器与系统
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
