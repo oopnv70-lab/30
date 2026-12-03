@@ -73,8 +73,8 @@
     <string name="dependencies">工具依赖</string>
     <string name="dependencies_hint">按内核版本选择需要安装的工具链，后续版本接入</string>
 
-    <string name="toolchain_title">工具链依赖</string>
-    <string name="toolchain_hint">选择内核代际，安装对应的编译工具链</string>
+    <string name="toolchain_title">编译工具</string>
+    <string name="toolchain_hint">选择内核分支，安装对应的编译工具</string>
     <string name="toolchain_install">安装必需依赖</string>
     <string name="toolchain_installing">安装中…</string>
     <string name="toolchain_installed">已安装</string>
@@ -82,4 +82,7 @@
     <string name="profile_4x">内核 4.x（GCC）</string>
     <string name="profile_5x">内核 5.x（LLVM）</string>
     <string name="profile_6x">内核 6.x（LLVM + pahole）</string>
+    <string name="copy_log">复制日志</string>
+    <string name="toast_copied">日志已复制</string>
+    <string name="source_official_android">Android 官方内核（kernel/common）</string>
 </resources>

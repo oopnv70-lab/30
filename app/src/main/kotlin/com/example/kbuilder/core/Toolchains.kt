@@ -1,13 +1,24 @@
 package com.example.kbuilder.core
 
 /**
- * 按内核代际划分的工具链组合：老内核走 GCC 路线，新内核用 LLVM=1。
- * Alpine 仓库里的 clang 版本是固定的，这里只能控制装不装 LLVM 与额外工具。
+ * 内核分支粒度：同一代际下不同小版本的工具链需求不同，必须分开选择。
+ * 4.x 走 GCC 路线，5.x/6.x 走 LLVM；6.x 开 BTF 时需要 pahole。
  */
-enum class ToolchainProfile(val id: String) {
-    KERNEL_4X("4x"),
-    KERNEL_5X("5x"),
-    KERNEL_6X("6x"),
+enum class KernelBranch(
+    val id: String,
+    val label: String,
+    val usesLlvm: Boolean,
+    val needsPahole: Boolean,
+) {
+    K4_9("4.9", "4.9", false, false),
+    K4_14("4.14", "4.14", false, false),
+    K4_19("4.19", "4.19", false, false),
+    K5_4("5.4", "5.4", true, false),
+    K5_10("5.10", "5.10", true, false),
+    K5_15("5.15", "5.15", true, false),
+    K6_1("6.1", "6.1", true, true),
+    K6_6("6.6", "6.6", true, true),
+    K6_12("6.12", "6.12", true, true),
 }
 
 object Toolchains {
@@ -22,17 +33,14 @@ object Toolchains {
 
     private val llvmPackages = listOf("clang", "lld", "llvm")
 
-    /** 6.x 内核开 BTF 时需要 dwarves（pahole）。 */
-    private fun extras(profile: ToolchainProfile): List<String> = when (profile) {
-        ToolchainProfile.KERNEL_4X -> emptyList()
-        ToolchainProfile.KERNEL_5X -> llvmPackages
-        ToolchainProfile.KERNEL_6X -> llvmPackages + listOf("dwarves")
+    private fun extras(branch: KernelBranch): List<String> {
+        if (!branch.usesLlvm) return emptyList()
+        return if (branch.needsPahole) llvmPackages + listOf("dwarves") else llvmPackages
     }
 
-    fun alpinePackages(profile: ToolchainProfile): List<String> =
-        basePackages + extras(profile)
+    fun alpinePackages(branch: KernelBranch): List<String> = basePackages + extras(branch)
 
-    fun debianPackages(profile: ToolchainProfile): List<String> {
+    fun debianPackages(branch: KernelBranch): List<String> {
         val base = listOf(
             "build-essential", "make", "bc", "bison", "flex",
             "libssl-dev", "libelf-dev", "libncurses-dev",
@@ -40,6 +48,6 @@ object Toolchains {
             "zip", "unzip", "xz-utils", "lz4", "zstd", "cpio", "device-tree-compiler", "kmod",
             "coreutils", "findutils", "grep", "sed", "gawk", "tar", "curl",
         )
-        return base + extras(profile)
+        return base + extras(branch)
     }
 }

@@ -18,7 +18,7 @@ import com.example.kbuilder.core.Distro
 import com.example.kbuilder.core.Distros
 import com.example.kbuilder.core.PermissionsHelper
 import com.example.kbuilder.core.ToolchainInstaller
-import com.example.kbuilder.core.ToolchainProfile
+import com.example.kbuilder.core.KernelBranch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,7 +38,7 @@ data class HomeUiState(
     val language: String = "zh",
     val availableStorageBytes: Long = 0,
     val storageEnough: Boolean = true,
-    val toolchainProfile: ToolchainProfile = ToolchainProfile.KERNEL_6X,
+    val toolchainBranch: KernelBranch = KernelBranch.K6_6,
     val toolchainInstalling: Boolean = false,
     val toolchainInstalled: Boolean = false,
     val toolchainLog: String = "",
@@ -67,8 +67,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val installedId = ContainerManager.installedDistroId(getApplication())
             val availableStorage = StatFs(getApplication<Application>().filesDir.absolutePath).availableBytes
             val storageEnough = availableStorage >= REQUIRED_STORAGE_BYTES
-            val profile = _state.value.toolchainProfile
-            val toolchainInstalled = ToolchainInstaller(getApplication()).isInstalled(profile)
+            val branch = _state.value.toolchainBranch
+            val toolchainInstalled = ToolchainInstaller(getApplication()).isInstalled(branch)
 
             _state.update {
                 it.copy(
@@ -103,9 +103,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(language = tag) }
     }
 
-    fun selectToolchainProfile(profile: ToolchainProfile) {
-        val installed = ToolchainInstaller(getApplication()).isInstalled(profile)
-        _state.update { it.copy(toolchainProfile = profile, toolchainInstalled = installed) }
+    fun selectToolchainBranch(branch: KernelBranch) {
+        val installed = ToolchainInstaller(getApplication()).isInstalled(branch)
+        _state.update { it.copy(toolchainBranch = branch, toolchainInstalled = installed) }
     }
 
     fun installToolchain() {
@@ -120,13 +120,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val profile = current.toolchainProfile
+        val branch = current.toolchainBranch
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(toolchainInstalling = true, toolchainLog = "") }
             val app = getApplication<Application>()
             val rootfs = ContainerManager.rootfsDir(app)
             val distroId = ContainerManager.installedDistroId(app) ?: "alpine"
-            val result = ToolchainInstaller(app).install(rootfs, distroId, profile) { line ->
+            val result = ToolchainInstaller(app).install(rootfs, distroId, branch) { line ->
                 _state.update {
                     it.copy(toolchainLog = (it.toolchainLog + "\n" + line).takeLast(8000))
                 }

@@ -5,13 +5,13 @@ import java.io.File
 
 class ToolchainInstaller(private val context: Context) {
 
-    fun isInstalled(profile: ToolchainProfile): Boolean =
-        File(context.filesDir, "container/toolchain-${profile.id}.ready").exists()
+    fun isInstalled(branch: KernelBranch): Boolean =
+        File(context.filesDir, "container/toolchain-${branch.id}.ready").exists()
 
     fun install(
         rootfs: File,
         distroId: String,
-        profile: ToolchainProfile,
+        branch: KernelBranch,
         onLine: (String) -> Unit,
     ): Result<Unit> = runCatching {
         check(rootfs.isDirectory) { "容器尚未部署" }
@@ -19,7 +19,7 @@ class ToolchainInstaller(private val context: Context) {
 
         val script = File(rootfs, "tmp/kb-install.sh")
         script.parentFile?.mkdirs()
-        script.writeText(buildScript(distroId, profile))
+        script.writeText(buildScript(distroId, branch))
         script.setExecutable(true, false)
 
         // chroot 需要 root；没有 root 时这里会失败，由上层提示
@@ -35,16 +35,16 @@ class ToolchainInstaller(private val context: Context) {
         val exit = process.waitFor()
         check(exit == 0) { "安装脚本退出码 $exit" }
 
-        val marker = File(context.filesDir, "container/toolchain-${profile.id}.ready")
+        val marker = File(context.filesDir, "container/toolchain-${branch.id}.ready")
         marker.parentFile?.mkdirs()
         marker.writeText("ok")
     }
 
-    private fun buildScript(distroId: String, profile: ToolchainProfile): String {
+    private fun buildScript(distroId: String, branch: KernelBranch): String {
         val packages = if (distroId == "ubuntu") {
-            Toolchains.debianPackages(profile)
+            Toolchains.debianPackages(branch)
         } else {
-            Toolchains.alpinePackages(profile)
+            Toolchains.alpinePackages(branch)
         }
         val joined = packages.joinToString(" ")
 

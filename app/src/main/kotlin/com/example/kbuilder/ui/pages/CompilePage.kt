@@ -38,7 +38,7 @@ fun CompilePage(
         )
         StepCard(
             title = stringResource(R.string.source),
-            status = stringResource(R.string.not_selected),
+            status = stringResource(R.string.source_official_android),
             action = stringResource(R.string.import_source),
             enabled = false,
         )

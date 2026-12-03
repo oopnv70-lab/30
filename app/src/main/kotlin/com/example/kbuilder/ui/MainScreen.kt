@@ -190,7 +190,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                             viewModel.setLanguage(tag)
                         }
                     },
-                    onSelectProfile = viewModel::selectToolchainProfile,
+                    onSelectBranch = viewModel::selectToolchainBranch,
                     onInstallToolchain = viewModel::installToolchain,
                 )
 
