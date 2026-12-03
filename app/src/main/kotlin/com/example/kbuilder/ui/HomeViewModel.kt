@@ -1,6 +1,7 @@
 package com.example.kbuilder.ui
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kbuilder.core.ContainerInstaller
@@ -8,6 +9,9 @@ import com.example.kbuilder.core.ContainerManager
 import com.example.kbuilder.core.ContainerState
 import com.example.kbuilder.core.DeviceProbe
 import com.example.kbuilder.core.DeviceSnapshot
+import com.example.kbuilder.core.Distro
+import com.example.kbuilder.core.Distros
+import com.example.kbuilder.core.PermissionsHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,13 +21,19 @@ import kotlinx.coroutines.launch
 data class HomeUiState(
     val device: DeviceSnapshot? = null,
     val containerState: ContainerState = ContainerState.NOT_INSTALLED,
-    val loading: Boolean = true,
+    val installedDistroId: String? = null,
+    val selectedDistro: Distro = Distros.default,
     val installing: Boolean = false,
     val progress: Float = 0f,
     val message: String = "",
+    val batteryIgnoring: Boolean = false,
+    val showGuide: Boolean = false,
+    val loading: Boolean = true,
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val prefs = application.getSharedPreferences("kbuilder", Context.MODE_PRIVATE)
 
     private val _state = MutableStateFlow(HomeUiState())
     val state = _state.asStateFlow()
@@ -36,22 +46,50 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 rootMethod = rootMethod,
             )
             val containerState = ContainerManager.state(getApplication())
+            val installedId = ContainerManager.installedDistroId(getApplication())
+
             _state.update {
-                it.copy(device = device, containerState = containerState, loading = false)
+                it.copy(
+                    device = device,
+                    containerState = containerState,
+                    installedDistroId = installedId,
+                    selectedDistro = installedId?.let(Distros::find) ?: it.selectedDistro,
+                    batteryIgnoring = PermissionsHelper.isIgnoringBatteryOptimizations(getApplication()),
+                    showGuide = !prefs.getBoolean("guide_dismissed", false),
+                    loading = false,
+                )
             }
         }
     }
 
+    fun selectDistro(id: String) {
+        _state.update { it.copy(selectedDistro = Distros.find(id)) }
+    }
+
+    fun dismissGuide() {
+        prefs.edit().putBoolean("guide_dismissed", true).apply()
+        _state.update { it.copy(showGuide = false) }
+    }
+
+    fun requestBatteryOptimization() {
+        PermissionsHelper.requestIgnoreBatteryOptimizations(getApplication())
+    }
+
+    fun openAutoStartSettings() {
+        PermissionsHelper.openAutoStartSettings(getApplication())
+    }
+
     fun installContainer() {
         if (_state.value.installing) return
+        val distro = _state.value.selectedDistro
         viewModelScope.launch {
             _state.update { it.copy(installing = true, progress = 0f, message = "准备中") }
-            val result = ContainerInstaller(getApplication()).install { fraction, text ->
+            val result = ContainerInstaller(getApplication()).install(distro) { fraction, text ->
                 _state.update { it.copy(progress = fraction, message = text) }
             }
             result.fold(
                 onSuccess = {
-                    _state.update { it.copy(message = "容器已就绪") }
+                    _state.update { it.copy(message = "${distro.displayName} 已就绪") }
                     refresh()
                 },
                 onFailure = { error ->

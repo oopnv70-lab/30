@@ -13,47 +13,58 @@ import java.security.MessageDigest
 
 class ContainerInstaller(private val context: Context) {
 
-    companion object {
-        private const val ALPINE_BRANCH = "v3.24"
-        private const val ALPINE_VERSION = "3.24.0"
-        private const val BASE_URL =
-            "https://dl-cdn.alpinelinux.org/alpine/$ALPINE_BRANCH/releases/aarch64"
-        private const val ROOTFS_NAME = "alpine-minirootfs-$ALPINE_VERSION-aarch64.tar.gz"
+    suspend fun install(
+        distro: Distro,
+        onProgress: (Float, String) -> Unit,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val rootfs = ContainerManager.rootfsDir(context)
+            if (rootfs.exists()) {
+                rootfs.deleteRecursively()
+            }
+
+            val archive = File(context.cacheDir, distro.archiveName)
+            val checksumFile = File(context.cacheDir, "checksum-${distro.id}.txt")
+
+            onProgress(0f, "下载校验文件")
+            download(distro.checksumUrl, checksumFile) { _, _ -> }
+
+            onProgress(0f, "下载 ${distro.displayName}")
+            download(distro.archiveUrl, archive) { received, total ->
+                val fraction = if (total > 0) received.toFloat() / total else 0f
+                onProgress(
+                    fraction,
+                    "下载 ${distro.displayName} ${received / 1024 / 1024} MB",
+                )
+            }
+
+            onProgress(1f, "校验 SHA-256")
+            val expected = expectedHash(checksumFile.readText(), distro.archiveName)
+            checkNotNull(expected) { "校验文件里找不到 ${distro.archiveName} 的哈希" }
+            check(expected.equals(sha256(archive), ignoreCase = true)) { "SHA-256 不匹配" }
+
+            onProgress(1f, "解压 rootfs")
+            extract(archive, rootfs)
+
+            archive.delete()
+            checksumFile.delete()
+
+            ContainerManager.markInstalled(context, distro.id)
+            onProgress(1f, "${distro.displayName} 已就绪")
+        }
     }
 
-    suspend fun install(onProgress: (Float, String) -> Unit): Result<Unit> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val rootfs = ContainerManager.rootfsDir(context)
-                if (rootfs.exists()) {
-                    rootfs.deleteRecursively()
-                }
+    private fun expectedHash(text: String, archiveName: String): String? {
+        // 兼容两种格式：`hash  filename`（.sha256）与 SHA256SUMS 的整表
+        val fromTable = text.lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.contains(archiveName) }
+            ?.substringBefore(' ')
+            ?.takeIf { it.length == 64 }
+        if (fromTable != null) return fromTable
 
-                val archive = File(context.cacheDir, ROOTFS_NAME)
-                val checksum = File(context.cacheDir, "$ROOTFS_NAME.sha256")
-
-                onProgress(0f, "下载校验文件")
-                download("$BASE_URL/$ROOTFS_NAME.sha256", checksum) { _, _ -> }
-
-                onProgress(0f, "下载 rootfs")
-                download("$BASE_URL/$ROOTFS_NAME", archive) { received, total ->
-                    val fraction = if (total > 0) received.toFloat() / total else 0f
-                    onProgress(fraction, "下载 rootfs ${received / 1024 / 1024} MB")
-                }
-
-                onProgress(1f, "校验 SHA-256")
-                val expected = checksum.readText().trim().substringBefore(' ').lowercase()
-                val actual = sha256(archive)
-                check(expected == actual) { "SHA-256 不匹配" }
-
-                onProgress(1f, "解压 rootfs")
-                extract(archive, rootfs)
-
-                archive.delete()
-                checksum.delete()
-                onProgress(1f, "容器已就绪")
-            }
-        }
+        return text.trim().substringBefore(' ').takeIf { it.length == 64 }
+    }
 
     private fun download(url: String, destination: File, onProgress: (Long, Long) -> Unit) {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -96,7 +107,9 @@ class ContainerInstaller(private val context: Context) {
         val hardlinks = mutableListOf<Pair<File, String>>()
 
         target.mkdirs()
-        TarArchiveInputStream(GzipCompressorInputStream(archive.inputStream().buffered())).use { tar ->
+        TarArchiveInputStream(
+            GzipCompressorInputStream(archive.inputStream().buffered()),
+        ).use { tar ->
             var entry: TarArchiveEntry? = tar.nextEntry
             while (entry != null) {
                 val output = File(target, entry.name)
@@ -118,7 +131,7 @@ class ContainerInstaller(private val context: Context) {
             }
         }
 
-        // 链接目标可能在后面才出现，所以解压结束后统一处理
+        // 链接目标可能在后面才出现，解压结束后统一处理
         symlinks.forEach { (link, name) ->
             val created = runCatching {
                 java.nio.file.Files.createSymbolicLink(
