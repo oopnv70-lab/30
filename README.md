@@ -47,6 +47,12 @@ gradle wrapper --gradle-version 9.9.3
 - keystore 不入库，只放 GitHub Secrets；CI 里解码到 `$RUNNER_TEMP` 并在结束时删除。
 - **不提供刷入能力**：APP 只产出并校验 AnyKernel3 zip，绝不调用 `dd` / `flash` / `remount rw`。
 
+## 许可
+
+本项目以 **GPL-3.0-only** 发布，全文见 [LICENSE](LICENSE)。
+
+随 APK、AnyKernel3 zip 一起分发的第三方组件（proot、busybox、AK3 模板与内置工具等）的许可证、分发形式与合规措施，以及对 Operit 实现思路的设计参考声明，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
 ## 里程碑
 
 - M0 调研与选型（完成）

@@ -67,7 +67,9 @@ AOSP 预编译 clang 只有 `linux-x86` / `darwin-x86` / `windows-x86` 三种宿
 
 ## 5. 决策四：许可证 GPL-3.0-only
 
-项目开源后 GPL 从负担变成选择：整体 GPL-3.0 兼容即可合法复用 `proot`（GPL-2.0）、`proot-distro`（GPL-3.0-only）、Termux 终端控件（GPL-3.0）。代价是所有分发物（含 Release 里的 APK）附源码与许可证文本。若将来要闭源，只能把 proot 当独立进程聚合，且不能链 GPL-3.0 组件。
+项目开源后 GPL 从负担变成选择：整体 GPL-3.0 兼容即可合法复用 `proot`（GPL-2.0-or-later，已核实源码头为 "either version 2 or later"）、`proot-distro`（GPL-3.0-only）、Termux 终端控件（GPL-3.0）。代价是所有分发物（含 Release 里的 APK）附源码与许可证文本。若将来要闭源，只能把 proot 当独立进程聚合，且不能链 GPL-3.0 组件。
+
+第三方组件的逐项声明、分发形式与对 Operit 设计思路的参考声明，统一记在 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
 
 ## 6. 必须守住的约束（违反会直接失败）
 
