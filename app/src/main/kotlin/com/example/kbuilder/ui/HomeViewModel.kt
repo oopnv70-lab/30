@@ -117,8 +117,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectToolchainBranch(branch: KernelBranch) {
-        val installed = ToolchainInstaller(getApplication()).isInstalled(branch)
-        _state.update { it.copy(toolchainBranch = branch, toolchainInstalled = installed) }
+        _state.update { it.copy(toolchainBranch = branch) }
     }
 
     fun installToolchain(branches: List<KernelBranch>) {
