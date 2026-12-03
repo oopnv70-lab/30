@@ -58,7 +58,11 @@ class KernelDownloader(private val context: Context) {
         BIND='$bindDir'
         pkill -f "chroot ${'$'}ROOTFS" >/dev/null 2>&1 || true
         umount "${'$'}BIND" >/dev/null 2>&1 || true
-        mkdir -p "${'$'}HOST" "${'$'}(dirname "${'$'}BIND")" "${'$'}BIND"
+        mkdir -p "${'$'}HOST" "${'$'}(dirname "${'$'}BIND")" "${'$'}BIND" "${'$'}ROOTFS/dev" "${'$'}ROOTFS/dev/pts" "${'$'}ROOTFS/proc"
+        # git 需要 /dev/urandom 才肯创建 pack 临时文件
+        mount --bind /dev "${'$'}ROOTFS/dev" >/dev/null 2>&1 || true
+        mount -t devpts devpts "${'$'}ROOTFS/dev/pts" >/dev/null 2>&1 || true
+        mount -t proc proc "${'$'}ROOTFS/proc" >/dev/null 2>&1 || true
         if mount --bind "${'$'}HOST" "${'$'}BIND" >/dev/null 2>&1; then
           echo "源码目录：${'$'}HOST（已绑定进容器）"
         else
@@ -67,6 +71,9 @@ class KernelDownloader(private val context: Context) {
         chroot "${'$'}ROOTFS" /bin/sh /tmp/kb-fetch-inner.sh
         CODE=${'$'}?
         umount "${'$'}BIND" >/dev/null 2>&1 || true
+        umount "${'$'}ROOTFS/dev/pts" >/dev/null 2>&1 || true
+        umount "${'$'}ROOTFS/dev" >/dev/null 2>&1 || true
+        umount "${'$'}ROOTFS/proc" >/dev/null 2>&1 || true
         exit ${'$'}CODE
         """.trimIndent()
 
@@ -83,6 +90,9 @@ class KernelDownloader(private val context: Context) {
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
             mkdir -p /etc
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\nnameserver 1.1.1.1\n' > /etc/resolv.conf
+            if [ ! -e /dev/urandom ]; then
+              echo "警告：容器缺少 /dev/urandom，git 可能无法创建临时文件"
+            fi
             if [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then
               if command -v apk >/dev/null 2>&1; then
                 apk add --no-cache ca-certificates >/dev/null 2>&1 || true
