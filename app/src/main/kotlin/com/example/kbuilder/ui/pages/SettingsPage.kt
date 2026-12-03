@@ -15,13 +15,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -33,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.example.kbuilder.R
 import com.example.kbuilder.core.KernelBranch
 import com.example.kbuilder.ui.HomeUiState
+import com.example.kbuilder.ui.components.ContainerCard
 
 private data class LanguageOption(val tag: String, val labelRes: Int)
 
@@ -46,12 +53,13 @@ private val languageOptions = listOf(
 fun SettingsPage(
     state: HomeUiState,
     onSelectLanguage: (String) -> Unit,
-    onSelectBranch: (KernelBranch) -> Unit,
-    onInstallToolchain: () -> Unit,
+    onSelectDistro: (String) -> Unit,
+    onInstallContainer: () -> Unit,
+    onInstallToolchain: (List<KernelBranch>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val clipboard = LocalClipboardManager.current
-    val context = LocalContext.current
+    var showInstallDialog by remember { mutableStateOf(false) }
+    var selectedBranches by remember { mutableStateOf<Set<KernelBranch>>(emptySet()) }
 
     Column(
         modifier = modifier
@@ -88,110 +96,195 @@ fun SettingsPage(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                Text(
-                    text = stringResource(R.string.toolchain_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.toolchain_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(8.dp))
+        ContainerCard(
+            state = state,
+            onSelectDistro = onSelectDistro,
+            onInstall = onInstallContainer,
+        )
 
-                KernelBranch.entries.forEach { branch ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectBranch(branch) }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = state.toolchainBranch == branch,
-                            onClick = { onSelectBranch(branch) },
-                        )
-                        Column {
-                            Text(
-                                text = branch.label,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            Text(
-                                text = if (branch.usesLlvm) {
-                                    if (branch.needsPahole) "LLVM · BTF" else "LLVM"
-                                } else {
-                                    "GCC"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+        ToolchainCard(
+            state = state,
+            onOpenDialog = {
+                selectedBranches = KernelBranch.entries
+                    .filter { it.id !in state.installedBranches }
+                    .toSet()
+                showInstallDialog = true
+            },
+        )
+    }
+
+    if (showInstallDialog) {
+        InstallToolchainDialog(
+            installed = state.installedBranches,
+            selected = selectedBranches,
+            onToggle = { branch ->
+                selectedBranches = if (branch in selectedBranches) {
+                    selectedBranches - branch
+                } else {
+                    selectedBranches + branch
                 }
+            },
+            onSelectAll = { selectedBranches = KernelBranch.entries.toSet() },
+            onClear = { selectedBranches = emptySet() },
+            onConfirm = {
+                onInstallToolchain(selectedBranches.toList())
+                showInstallDialog = false
+            },
+            onDismiss = { showInstallDialog = false },
+        )
+    }
+}
 
-                Spacer(Modifier.height(8.dp))
+@Composable
+private fun ToolchainCard(state: HomeUiState, onOpenDialog: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.toolchain_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.toolchain_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = if (state.installedBranches.isEmpty()) {
+                    stringResource(R.string.toolchain_not_installed)
+                } else {
+                    "${stringResource(R.string.toolchain_installed)}: ${state.installedBranches.joinToString(", ")}"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onOpenDialog,
+                enabled = !state.toolchainInstalling,
+            ) {
                 Text(
-                    text = stringResource(
-                        if (state.toolchainInstalled) {
-                            R.string.toolchain_installed
+                    stringResource(
+                        if (state.toolchainInstalling) {
+                            R.string.toolchain_installing
                         } else {
-                            R.string.toolchain_not_installed
+                            R.string.toolchain_install
                         },
                     ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
 
+            if (state.toolchainLog.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = onInstallToolchain,
-                    enabled = !state.toolchainInstalling,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
                 ) {
-                    Text(
-                        stringResource(
-                            if (state.toolchainInstalling) {
-                                R.string.toolchain_installing
-                            } else {
-                                R.string.toolchain_install
-                            },
-                        ),
-                    )
-                }
-
-                if (state.toolchainLog.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                    TextButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(state.toolchainLog))
+                            Toast.makeText(context, R.string.toast_copied, Toast.LENGTH_SHORT).show()
+                        },
                     ) {
-                        TextButton(
-                            onClick = {
-                                clipboard.setText(AnnotatedString(state.toolchainLog))
-                                Toast.makeText(context, R.string.toast_copied, Toast.LENGTH_SHORT).show()
-                            },
-                        ) {
-                            Text(stringResource(R.string.copy_log))
-                        }
+                        Text(stringResource(R.string.copy_log))
                     }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 200.dp),
-                    ) {
-                        SelectionContainer {
-                            Text(
-                                text = state.toolchainLog,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.verticalScroll(rememberScrollState()),
-                            )
-                        }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 200.dp),
+                ) {
+                    SelectionContainer {
+                        Text(
+                            text = state.toolchainLog,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                        )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun InstallToolchainDialog(
+    installed: Set<String>,
+    selected: Set<KernelBranch>,
+    onToggle: (KernelBranch) -> Unit,
+    onSelectAll: () -> Unit,
+    onClear: () -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.install_tools_dialog_title)) },
+        text = {
+            Column {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onSelectAll) { Text(stringResource(R.string.select_all)) }
+                    TextButton(onClick = onClear) { Text(stringResource(R.string.clear_selection)) }
+                }
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 280.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    KernelBranch.entries.forEach { branch ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onToggle(branch) }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = branch in selected,
+                                onCheckedChange = { onToggle(branch) },
+                            )
+                            Column {
+                                Text(branch.label, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = if (branch.usesLlvm) {
+                                        if (branch.needsPahole) "LLVM · BTF" else "LLVM"
+                                    } else {
+                                        "GCC"
+                                    } + if (branch.id in installed) {
+                                        " · " + stringResource(R.string.toolchain_installed)
+                                    } else {
+                                        ""
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.space_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = selected.isNotEmpty(),
+            ) {
+                Text(stringResource(R.string.install_selected))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }

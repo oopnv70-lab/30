@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
@@ -54,6 +55,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kbuilder.R
 import com.example.kbuilder.core.PermissionsHelper
 import com.example.kbuilder.ui.pages.CompilePage
+import com.example.kbuilder.ui.pages.DownloadPage
 import com.example.kbuilder.ui.pages.HomePage
 import com.example.kbuilder.ui.pages.SettingsPage
 import com.example.kbuilder.ui.pages.TasksPage
@@ -61,7 +63,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private enum class AppTab { HOME, COMPILE, TASKS }
+private enum class AppTab { HOME, DOWNLOAD, COMPILE, TASKS }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -159,6 +161,12 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                         label = { Text(stringResource(R.string.nav_home)) },
                     )
                     NavigationBarItem(
+                        selected = tab == AppTab.DOWNLOAD,
+                        onClick = { tab = AppTab.DOWNLOAD },
+                        icon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                        label = { Text(stringResource(R.string.nav_download)) },
+                    )
+                    NavigationBarItem(
                         selected = tab == AppTab.COMPILE,
                         onClick = { tab = AppTab.COMPILE },
                         icon = { Icon(Icons.Filled.Build, contentDescription = null) },
@@ -190,7 +198,8 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                             viewModel.setLanguage(tag)
                         }
                     },
-                    onSelectBranch = viewModel::selectToolchainBranch,
+                    onSelectDistro = viewModel::selectDistro,
+                    onInstallContainer = viewModel::installContainer,
                     onInstallToolchain = viewModel::installToolchain,
                 )
 
@@ -202,14 +211,15 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onAutoStart = openAutoStart,
                 )
 
-                tab == AppTab.COMPILE -> CompilePage(
+                tab == AppTab.DOWNLOAD -> DownloadPage(
                     state = state,
-                    onSelectDistro = viewModel::selectDistro,
-                    onInstall = viewModel::installContainer,
                     onSelectMirror = viewModel::selectMirror,
+                    onSelectBranch = viewModel::selectToolchainBranch,
                     onSelectMode = viewModel::selectDownloadMode,
                     onDownload = viewModel::downloadKernel,
                 )
+
+                tab == AppTab.COMPILE -> CompilePage(state = state)
 
                 else -> TasksPage()
             }

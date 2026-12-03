@@ -3,6 +3,7 @@
     <string name="app_name">Kernel Forge</string>
 
     <string name="nav_home">Accueil</string>
+    <string name="nav_download">Télécharger</string>
     <string name="nav_compile">Compiler</string>
     <string name="nav_tasks">Tâches</string>
     <string name="settings">Paramètres</string>
@@ -92,4 +93,11 @@
     <string name="mode_standard">Standard (git clone)</string>
     <string name="mode_fast">Rapide (aria2 multithread)</string>
     <string name="mode_hint">Le mode rapide télécharge une archive tar ; pas de mises à jour incrémentielles</string>
+
+    <string name="install_tools_dialog_title">Installer les outils de compilation</string>
+    <string name="select_all">Tout sélectionner</string>
+    <string name="clear_selection">Effacer</string>
+    <string name="install_selected">Installer la sélection</string>
+    <string name="cancel">Annuler</string>
+    <string name="space_hint">Chaque branche du noyau s\'installe dans son propre répertoire, ce qui consomme de l\'espace</string>
 </resources>

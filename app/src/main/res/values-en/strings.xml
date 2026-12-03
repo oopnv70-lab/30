@@ -3,6 +3,7 @@
     <string name="app_name">Kernel Forge</string>
 
     <string name="nav_home">Home</string>
+    <string name="nav_download">Download</string>
     <string name="nav_compile">Build</string>
     <string name="nav_tasks">Tasks</string>
     <string name="settings">Settings</string>
@@ -92,4 +93,11 @@
     <string name="mode_standard">Standard (git clone)</string>
     <string name="mode_fast">Fast (aria2 multi-threaded)</string>
     <string name="mode_hint">Fast mode downloads a tarball; no incremental updates</string>
+
+    <string name="install_tools_dialog_title">Install build tools</string>
+    <string name="select_all">Select all</string>
+    <string name="clear_selection">Clear</string>
+    <string name="install_selected">Install selected</string>
+    <string name="cancel">Cancel</string>
+    <string name="space_hint">Each kernel branch installs into its own directory, using extra storage</string>
 </resources>

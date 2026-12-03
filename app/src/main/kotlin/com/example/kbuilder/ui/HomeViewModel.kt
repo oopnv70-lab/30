@@ -43,7 +43,7 @@ data class HomeUiState(
     val storageEnough: Boolean = true,
     val toolchainBranch: KernelBranch = KernelBranch.K6_6,
     val toolchainInstalling: Boolean = false,
-    val toolchainInstalled: Boolean = false,
+    val installedBranches: Set<String> = emptySet(),
     val toolchainLog: String = "",
     val mirrorId: String = KernelSources.default.id,
     val downloadMode: DownloadMode = DownloadMode.STANDARD,
@@ -76,7 +76,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val availableStorage = StatFs(getApplication<Application>().filesDir.absolutePath).availableBytes
             val storageEnough = availableStorage >= REQUIRED_STORAGE_BYTES
             val branch = _state.value.toolchainBranch
-            val toolchainInstalled = ToolchainInstaller(getApplication()).isInstalled(branch)
+            val rootfs = ContainerManager.rootfsDir(getApplication())
+            val installer = ToolchainInstaller(getApplication())
+            val installed = KernelBranch.entries
+                .filter { installer.isInstalled(rootfs, it) }
+                .map { it.id }
+                .toSet()
 
             _state.update {
                 it.copy(
@@ -89,7 +94,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     language = prefs.getString(KEY_LANGUAGE, "zh") ?: "zh",
                     availableStorageBytes = availableStorage,
                     storageEnough = storageEnough,
-                    toolchainInstalled = toolchainInstalled,
+                    installedBranches = installed,
                     loading = false,
                 )
             }
@@ -116,25 +121,25 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(toolchainBranch = branch, toolchainInstalled = installed) }
     }
 
-    fun installToolchain() {
+    fun installToolchain(branches: List<KernelBranch>) {
         val current = _state.value
         if (current.toolchainInstalling) return
+        if (branches.isEmpty()) return
         if (current.containerState != ContainerState.READY) {
             _state.update { it.copy(toolchainLog = "请先安装容器") }
             return
         }
         if (current.device?.hasRoot != true) {
-            _state.update { it.copy(toolchainLog = "需要 root 权限才能进入容器安装工具链") }
+            _state.update { it.copy(toolchainLog = "需要 root 权限才能进入容器安装工具") }
             return
         }
 
-        val branch = current.toolchainBranch
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(toolchainInstalling = true, toolchainLog = "") }
             val app = getApplication<Application>()
             val rootfs = ContainerManager.rootfsDir(app)
             val distroId = ContainerManager.installedDistroId(app) ?: "alpine"
-            val result = ToolchainInstaller(app).install(rootfs, distroId, branch) { line ->
+            val result = ToolchainInstaller(app).install(rootfs, distroId, branches) { line ->
                 _state.update {
                     it.copy(toolchainLog = (it.toolchainLog + "\n" + line).takeLast(8000))
                 }
@@ -143,7 +148,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 onSuccess = {
                     _state.update {
                         it.copy(
-                            toolchainInstalled = true,
+                            installedBranches = it.installedBranches + branches.map { b -> b.id },
                             toolchainLog = it.toolchainLog + "\n安装完成",
                         )
                     }

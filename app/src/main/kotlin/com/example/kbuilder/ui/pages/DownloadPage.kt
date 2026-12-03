@@ -1,0 +1,208 @@
+package com.example.kbuilder.ui.pages
+
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import com.example.kbuilder.R
+import com.example.kbuilder.core.DownloadMode
+import com.example.kbuilder.core.KernelBranch
+import com.example.kbuilder.core.KernelSources
+import com.example.kbuilder.ui.HomeUiState
+
+@Composable
+fun DownloadPage(
+    state: HomeUiState,
+    onSelectMirror: (String) -> Unit,
+    onSelectBranch: (KernelBranch) -> Unit,
+    onSelectMode: (DownloadMode) -> Unit,
+    onDownload: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(R.string.source),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "${stringResource(R.string.source_mirror)} · ${state.toolchainBranch.label}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                KernelBranch.entries.forEach { branch ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !state.downloading) { onSelectBranch(branch) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = state.toolchainBranch == branch,
+                            onClick = { onSelectBranch(branch) },
+                            enabled = !state.downloading,
+                        )
+                        Text(
+                            text = branch.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.source_mirror),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Spacer(Modifier.height(4.dp))
+
+                KernelSources.mirrors.forEach { mirror ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !state.downloading) { onSelectMirror(mirror.id) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = state.mirrorId == mirror.id,
+                            onClick = { onSelectMirror(mirror.id) },
+                            enabled = !state.downloading,
+                        )
+                        Column {
+                            Text(mirror.name, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = mirror.note,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                DownloadMode.entries.forEach { mode ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !state.downloading) { onSelectMode(mode) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = state.downloadMode == mode,
+                            onClick = { onSelectMode(mode) },
+                            enabled = !state.downloading,
+                        )
+                        Text(
+                            text = stringResource(
+                                if (mode == DownloadMode.FAST) R.string.mode_fast else R.string.mode_standard,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.mode_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(
+                        if (state.kernelDownloaded) R.string.kernel_ready else R.string.not_selected,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onDownload, enabled = !state.downloading) {
+                    Text(
+                        stringResource(
+                            if (state.downloading) R.string.downloading else R.string.download_kernel,
+                        ),
+                    )
+                }
+
+                if (state.downloadLog.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(state.downloadLog))
+                                Toast.makeText(context, R.string.toast_copied, Toast.LENGTH_SHORT).show()
+                            },
+                        ) {
+                            Text(stringResource(R.string.copy_log))
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 200.dp),
+                    ) {
+                        SelectionContainer {
+                            Text(
+                                text = state.downloadLog,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.verticalScroll(rememberScrollState()),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.safety_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 24.dp),
+        )
+    }
+}

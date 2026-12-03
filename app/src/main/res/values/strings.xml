@@ -3,6 +3,7 @@
     <string name="app_name">内核工坊</string>
 
     <string name="nav_home">首页</string>
+    <string name="nav_download">下载</string>
     <string name="nav_compile">编译</string>
     <string name="nav_tasks">任务</string>
     <string name="settings">设置</string>
@@ -92,4 +93,11 @@
     <string name="mode_standard">标准模式（git clone）</string>
     <string name="mode_fast">快速模式（aria2 多线程）</string>
     <string name="mode_hint">快速模式下载 tar 包，不支持增量更新</string>
+
+    <string name="install_tools_dialog_title">安装编译工具</string>
+    <string name="select_all">全选</string>
+    <string name="clear_selection">清除选择</string>
+    <string name="install_selected">安装选中项</string>
+    <string name="cancel">取消</string>
+    <string name="space_hint">每个内核分支安装到独立目录，会额外占用存储</string>
 </resources>
