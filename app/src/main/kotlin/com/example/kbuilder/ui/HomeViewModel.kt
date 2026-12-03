@@ -2,8 +2,12 @@ package com.example.kbuilder.ui
 
 import android.app.Application
 import android.content.Context
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.kbuilder.KbuilderApplication.Companion.KEY_LANGUAGE
+import com.example.kbuilder.KbuilderApplication.Companion.PREFS
 import com.example.kbuilder.core.ContainerInstaller
 import com.example.kbuilder.core.ContainerManager
 import com.example.kbuilder.core.ContainerState
@@ -28,12 +32,13 @@ data class HomeUiState(
     val message: String = "",
     val batteryIgnoring: Boolean = false,
     val showGuide: Boolean = false,
+    val language: String = "zh",
     val loading: Boolean = true,
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val prefs = application.getSharedPreferences("kbuilder", Context.MODE_PRIVATE)
+    private val prefs = application.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private val _state = MutableStateFlow(HomeUiState())
     val state = _state.asStateFlow()
@@ -56,6 +61,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     selectedDistro = installedId?.let(Distros::find) ?: it.selectedDistro,
                     batteryIgnoring = PermissionsHelper.isIgnoringBatteryOptimizations(getApplication()),
                     showGuide = !prefs.getBoolean("guide_dismissed", false),
+                    language = prefs.getString(KEY_LANGUAGE, "zh") ?: "zh",
                     loading = false,
                 )
             }
@@ -69,6 +75,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun dismissGuide() {
         prefs.edit().putBoolean("guide_dismissed", true).apply()
         _state.update { it.copy(showGuide = false) }
+    }
+
+    fun setLanguage(tag: String) {
+        prefs.edit().putString(KEY_LANGUAGE, tag).apply()
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+        _state.update { it.copy(language = tag) }
     }
 
     fun requestBatteryOptimization() {

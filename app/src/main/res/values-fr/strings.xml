@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kernel Forge</string>
+
+    <string name="nav_home">Accueil</string>
+    <string name="nav_compile">Compiler</string>
+    <string name="nav_tasks">Tâches</string>
+    <string name="settings">Paramètres</string>
+
+    <string name="language">Langue</string>
+    <string name="language_zh">中文</string>
+    <string name="language_en">English</string>
+    <string name="language_fr">Français</string>
+
+    <string name="device">Appareil</string>
+    <string name="model">Modèle</string>
+    <string name="vendor">Fabricant</string>
+    <string name="soc">SoC</string>
+    <string name="abi">ABI</string>
+    <string name="android_version">Version Android</string>
+    <string name="root">Root</string>
+    <string name="not_detected">Non détecté</string>
+    <string name="reading">Lecture…</string>
+
+    <string name="environment">Environnement d\'exécution</string>
+    <string name="notification_permission">Notifications</string>
+    <string name="authorized">Accordée</string>
+    <string name="not_authorized">Non accordée</string>
+    <string name="grant">Accorder</string>
+    <string name="battery_optimization">Optimisation de batterie</string>
+    <string name="exempted">Exempté</string>
+    <string name="restricted">Restreint</string>
+    <string name="auto_start">Démarrage auto / arrière-plan</string>
+    <string name="managed_by_system">Géré par le système</string>
+    <string name="go_settings">Ouvrir les paramètres</string>
+
+    <string name="container">Conteneur</string>
+    <string name="container_hint">Choisissez une distribution ; la première installation la télécharge et l\'extrait</string>
+    <string name="installed_prefix">Installé : </string>
+    <string name="install_container">Installer le conteneur</string>
+    <string name="installing">Déploiement…</string>
+    <string name="ready">Prêt</string>
+    <string name="not_deployed">Non déployé</string>
+    <string name="running">En cours</string>
+
+    <string name="source">Source du noyau</string>
+    <string name="not_selected">Non sélectionnée</string>
+    <string name="import_source">Importer la source</string>
+    <string name="build_pack">Compiler et empaqueter</string>
+    <string name="idle">Inactif</string>
+    <string name="start_build">Lancer la compilation</string>
+
+    <string name="safety_note">Cette application ne produit et ne vérifie que le zip flashable. Elle n\'écrit jamais dans une partition.</string>
+
+    <string name="guide_title">Avant de commencer</string>
+    <string name="guide_intro">Les compilations longues ont besoin du système. Ces réglages sont recommandés :</string>
+    <string name="guide_notification">Notifications : la progression et le résultat s\'y affichent</string>
+    <string name="guide_battery">Exemption d\'optimisation de batterie : évite la mise en veille pendant la compilation</string>
+    <string name="guide_autostart">Démarrage auto / arrière-plan : certains ROM constructeurs demandent une validation manuelle</string>
+    <string name="guide_root_found">Root : détecté à %1$s</string>
+    <string name="guide_root_missing">Root : non détecté ; le mode PRoot sera utilisé avec des performances réduites</string>
+    <string name="guide_grant">Accorder les notifications</string>
+    <string name="skip">Passer</string>
+
+    <string name="tasks_empty">Aucune tâche. La progression et les journaux apparaîtront ici après une compilation.</string>
+    <string name="dependencies">Dépendances de compilation</string>
+    <string name="dependencies_hint">Choisissez les chaînes d\'outils selon la version du noyau ; le raccordement arrive dans une version ultérieure</string>
+</resources>

@@ -1,4 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">内核工坊</string>
+
+    <string name="nav_home">首页</string>
+    <string name="nav_compile">编译</string>
+    <string name="nav_tasks">任务</string>
+    <string name="settings">设置</string>
+
+    <string name="language">语言</string>
+    <string name="language_zh">中文</string>
+    <string name="language_en">English</string>
+    <string name="language_fr">Français</string>
+
+    <string name="device">设备</string>
+    <string name="model">机型</string>
+    <string name="vendor">厂商</string>
+    <string name="soc">SoC</string>
+    <string name="abi">ABI</string>
+    <string name="android_version">Android 版本</string>
+    <string name="root">Root</string>
+    <string name="not_detected">未检测到</string>
+    <string name="reading">读取中…</string>
+
+    <string name="environment">运行环境</string>
+    <string name="notification_permission">通知权限</string>
+    <string name="authorized">已授权</string>
+    <string name="not_authorized">未授权</string>
+    <string name="grant">授权</string>
+    <string name="battery_optimization">电池优化</string>
+    <string name="exempted">已豁免</string>
+    <string name="restricted">受限制</string>
+    <string name="auto_start">自启动 / 后台</string>
+    <string name="managed_by_system">由系统管理</string>
+    <string name="go_settings">去设置</string>
+
+    <string name="container">容器</string>
+    <string name="container_hint">选择发行版，首次安装需下载并解压</string>
+    <string name="installed_prefix">已安装：</string>
+    <string name="install_container">安装容器</string>
+    <string name="installing">部署中…</string>
+    <string name="ready">已就绪</string>
+    <string name="not_deployed">未部署</string>
+    <string name="running">运行中</string>
+
+    <string name="source">内核源码</string>
+    <string name="not_selected">未选择</string>
+    <string name="import_source">导入源码</string>
+    <string name="build_pack">编译与打包</string>
+    <string name="idle">空闲</string>
+    <string name="start_build">开始构建</string>
+
+    <string name="safety_note">本应用只产出并校验刷机包，不会写入任何分区。</string>
+
+    <string name="guide_title">使用前准备</string>
+    <string name="guide_intro">长时间编译需要系统配合，建议先处理这几项：</string>
+    <string name="guide_notification">通知权限：构建进度与结果通过通知展示</string>
+    <string name="guide_battery">电池优化豁免：避免编译中被系统冻结</string>
+    <string name="guide_autostart">自启动 / 后台运行：部分国产 ROM 需手动允许</string>
+    <string name="guide_root_found">Root：已检测到 %1$s</string>
+    <string name="guide_root_missing">Root：未检测到，将使用 PRoot 模式，性能较低</string>
+    <string name="guide_grant">赋予通知权限</string>
+    <string name="skip">跳过</string>
+
+    <string name="tasks_empty">还没有任务。编译内核后，进度与日志会显示在这里。</string>
+    <string name="dependencies">工具依赖</string>
+    <string name="dependencies_hint">按内核版本选择需要安装的工具链，后续版本接入</string>
 </resources>
