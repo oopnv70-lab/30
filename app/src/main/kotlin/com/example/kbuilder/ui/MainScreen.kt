@@ -182,7 +182,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                 )
 
                 showSettings -> SettingsPage(
-                    currentLanguage = state.language,
+                    state = state,
                     onSelectLanguage = { tag ->
                         languageSwitching = true
                         scope.launch {
@@ -190,6 +190,8 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                             viewModel.setLanguage(tag)
                         }
                     },
+                    onSelectProfile = viewModel::selectToolchainProfile,
+                    onInstallToolchain = viewModel::installToolchain,
                 )
 
                 tab == AppTab.HOME -> HomePage(

@@ -72,4 +72,14 @@
     <string name="tasks_empty">Aucune tâche. La progression et les journaux apparaîtront ici après une compilation.</string>
     <string name="dependencies">Dépendances de compilation</string>
     <string name="dependencies_hint">Choisissez les chaînes d\'outils selon la version du noyau ; le raccordement arrive dans une version ultérieure</string>
+
+    <string name="toolchain_title">Dépendances de compilation</string>
+    <string name="toolchain_hint">Choisissez une génération de noyau et installez la chaîne correspondante</string>
+    <string name="toolchain_install">Installer les paquets requis</string>
+    <string name="toolchain_installing">Installation…</string>
+    <string name="toolchain_installed">Installé</string>
+    <string name="toolchain_not_installed">Non installé</string>
+    <string name="profile_4x">Noyau 4.x (GCC)</string>
+    <string name="profile_5x">Noyau 5.x (LLVM)</string>
+    <string name="profile_6x">Noyau 6.x (LLVM + pahole)</string>
 </resources>

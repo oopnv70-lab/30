@@ -72,4 +72,14 @@
     <string name="tasks_empty">No tasks yet. Build progress and logs will appear here once a kernel build starts.</string>
     <string name="dependencies">Toolchain dependencies</string>
     <string name="dependencies_hint">Choose toolchains by kernel version; wiring is coming in a later version</string>
+
+    <string name="toolchain_title">Toolchain dependencies</string>
+    <string name="toolchain_hint">Pick a kernel generation and install the matching toolchain</string>
+    <string name="toolchain_install">Install required packages</string>
+    <string name="toolchain_installing">Installing…</string>
+    <string name="toolchain_installed">Installed</string>
+    <string name="toolchain_not_installed">Not installed</string>
+    <string name="profile_4x">Kernel 4.x (GCC)</string>
+    <string name="profile_5x">Kernel 5.x (LLVM)</string>
+    <string name="profile_6x">Kernel 6.x (LLVM + pahole)</string>
 </resources>
