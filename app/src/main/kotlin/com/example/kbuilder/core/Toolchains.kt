@@ -29,6 +29,7 @@ object Toolchains {
         "python3", "perl", "rsync", "git", "gnupg", "ccache",
         "zip", "unzip", "xz", "lz4", "zstd", "cpio", "dtc", "kmod",
         "bash", "coreutils", "findutils", "grep", "sed", "gawk", "tar", "curl", "aria2",
+        "ca-certificates",
     )
 
     private val llvmPackages = listOf("clang", "lld", "llvm")
@@ -47,6 +48,7 @@ object Toolchains {
             "python3", "perl", "rsync", "git", "gnupg", "ccache",
             "zip", "unzip", "xz-utils", "lz4", "zstd", "cpio", "device-tree-compiler", "kmod",
             "coreutils", "findutils", "grep", "sed", "gawk", "tar", "curl", "aria2",
+            "ca-certificates",
         )
         return base + extras(branch)
     }
