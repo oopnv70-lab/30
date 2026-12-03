@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -49,6 +50,7 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
         ) {
             Spacer(Modifier.height(4.dp))
             DeviceCard(state.device)
+
             StepCard(
                 index = 1,
                 title = "容器与工具链",
@@ -57,11 +59,26 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
                     ContainerState.READY -> "已就绪"
                     ContainerState.RUNNING -> "运行中"
                 },
-                action = "初始化容器",
-                enabled = false,
+                action = if (state.installing) "部署中…" else "初始化容器",
+                enabled = !state.installing && state.containerState == ContainerState.NOT_INSTALLED,
+                onClick = viewModel::installContainer,
             )
+
+            if (state.installing || state.message.isNotEmpty()) {
+                LinearProgressIndicator(
+                    progress = { if (state.installing) state.progress else 1f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = state.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             StepCard(index = 2, title = "内核源码", status = "未选择", action = "导入源码", enabled = false)
             StepCard(index = 3, title = "编译与打包", status = "空闲", action = "开始构建", enabled = false)
+
             Spacer(Modifier.height(12.dp))
             Text(
                 text = "本应用只产出并校验刷机包，不会写入任何分区。",
@@ -107,7 +124,14 @@ private fun InfoRow(label: String, value: String) {
 }
 
 @Composable
-private fun StepCard(index: Int, title: String, status: String, action: String, enabled: Boolean) {
+private fun StepCard(
+    index: Int,
+    title: String,
+    status: String,
+    action: String,
+    enabled: Boolean,
+    onClick: () -> Unit = {},
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("$index. $title", style = MaterialTheme.typography.titleMedium)
@@ -118,7 +142,7 @@ private fun StepCard(index: Int, title: String, status: String, action: String, 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
-            Button(onClick = {}, enabled = enabled) { Text(action) }
+            Button(onClick = onClick, enabled = enabled) { Text(action) }
         }
     }
 }
