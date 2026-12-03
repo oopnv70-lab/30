@@ -92,9 +92,10 @@ jobs:
           make -j"$(nproc)"
           make install
 
-          # waf 不安装静态库，按上游打包方式自行归档
+          # waf 只产出 .so，静态库需自行归档；replace 的对象也要带上，否则缺 rep_memset_explicit
           cd bin/default
-          llvm-ar rcu libtalloc.a talloc*.o
+          find . -name '*.o' | head -20
+          find . -name '*.o' ! -name '*main*' ! -name '*test*' -print0 | xargs -0 llvm-ar rcu libtalloc.a
           install -m600 libtalloc.a /tmp/talloc-2.5.0/install/lib/
           # 只留静态库，确保 proot 链接的是 .a 而不是 .so
           rm -f /tmp/talloc-2.5.0/install/lib/libtalloc.so* /tmp/talloc-2.5.0/install/lib/libtalloc.la
@@ -106,9 +107,10 @@ jobs:
           export PATH="$NDK_BIN:$PATH"
           git clone --depth 1 https://github.com/termux/proot.git /tmp/proot-src
           cd /tmp/proot-src/src
+          # CFLAGS 走环境变量：用命令行赋值会覆盖 Makefile 追加的 -DPROOT_UNBUNDLE_LOADER
+          export CFLAGS="-Wall -Wextra -O2 -Wno-implicit-function-declaration"
           make CC="$TARGET_CC" \
             CPPFLAGS="-D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -DARG_MAX=131072 -I. -I/tmp/talloc-2.5.0/install/include" \
-            CFLAGS="-Wall -Wextra -O2 -Wno-implicit-function-declaration" \
             LDFLAGS="-L/tmp/talloc-2.5.0/install/lib -ltalloc -fuse-ld=lld -Wl,-z,noexecstack" \
             PROOT_UNBUNDLE_LOADER=/proot-loader
           mkdir -p out

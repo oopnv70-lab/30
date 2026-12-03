@@ -28,6 +28,7 @@ import com.example.kbuilder.core.KernelSources
 import com.example.kbuilder.core.ShizukuManager
 import com.example.kbuilder.core.ShizukuStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
