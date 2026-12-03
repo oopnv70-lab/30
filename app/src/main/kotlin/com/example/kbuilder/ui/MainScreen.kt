@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kbuilder.R
 import com.example.kbuilder.core.PermissionsHelper
+import com.example.kbuilder.core.ShizukuManager
 import com.example.kbuilder.ui.pages.CompilePage
 import com.example.kbuilder.ui.pages.DownloadPage
 import com.example.kbuilder.ui.pages.HomePage
@@ -62,9 +63,12 @@ import com.example.kbuilder.ui.pages.SettingsPage
 import com.example.kbuilder.ui.pages.TasksPage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import rikka.shizuku.Shizuku
 import java.util.Locale
 
 private enum class AppTab { HOME, DOWNLOAD, COMPILE, TASKS }
+
+private const val SHIZUKU_REQUEST_CODE = 1001
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,6 +83,14 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
     var tab by remember { mutableStateOf(AppTab.HOME) }
     var showSettings by remember { mutableStateOf(false) }
     var languageSwitching by remember { mutableStateOf(false) }
+
+    val shizukuPermissionListener = remember {
+        Shizuku.OnRequestPermissionResultListener { _, _ -> viewModel.refresh() }
+    }
+    DisposableEffect(Unit) {
+        ShizukuManager.addPermissionListener(shizukuPermissionListener)
+        onDispose { ShizukuManager.removePermissionListener(shizukuPermissionListener) }
+    }
 
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -96,7 +108,9 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
         }
     }
 
-    val openAutoStart: () -> Unit = {
+    val grantShizuku: () -> Unit = {
+        ShizukuManager.requestPermission(SHIZUKU_REQUEST_CODE)
+    }
         if (!viewModel.openAutoStartSettings()) {
             Toast.makeText(context, R.string.toast_autostart_failed, Toast.LENGTH_SHORT).show()
         }
@@ -222,6 +236,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onGrantNotification = grantNotification,
                     onRequestBattery = requestBattery,
                     onAutoStart = openAutoStart,
+                    onGrantShizuku = grantShizuku,
                 )
 
                 tab == AppTab.DOWNLOAD -> DownloadPage(

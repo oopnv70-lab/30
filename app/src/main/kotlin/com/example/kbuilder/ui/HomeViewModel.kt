@@ -24,6 +24,8 @@ import com.example.kbuilder.core.KernelFamily
 import com.example.kbuilder.core.Toolchains
 import com.example.kbuilder.core.KernelDownloader
 import com.example.kbuilder.core.KernelSources
+import com.example.kbuilder.core.ShizukuManager
+import com.example.kbuilder.core.ShizukuStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +52,7 @@ data class HomeUiState(
     val toolchainDone: Int = 0,
     val toolchainEtaSeconds: Int = 0,
     val installingBranches: List<KernelBranch> = emptyList(),
+    val shizukuStatus: ShizukuStatus = ShizukuStatus.NOT_INSTALLED,
     val installedBranches: Set<String> = emptySet(),
     val toolchainLog: String = "",
     val mirrorId: String = KernelSources.default.id,
@@ -99,6 +102,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     installedDistroId = installedId,
                     selectedDistro = installedId?.let(Distros::find) ?: it.selectedDistro,
                     batteryIgnoring = PermissionsHelper.isIgnoringBatteryOptimizations(getApplication()),
+                    shizukuStatus = ShizukuManager.status(getApplication()),
                     showGuide = !prefs.getBoolean("guide_dismissed", false),
                     language = prefs.getString(KEY_LANGUAGE, "zh") ?: "zh",
                     availableStorageBytes = availableStorage,

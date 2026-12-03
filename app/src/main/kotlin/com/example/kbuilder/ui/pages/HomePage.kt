@@ -18,6 +18,7 @@ fun HomePage(
     onGrantNotification: () -> Unit,
     onRequestBattery: () -> Unit,
     onAutoStart: () -> Unit,
+    onGrantShizuku: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -31,9 +32,11 @@ fun HomePage(
             needsNotification = needsNotification,
             batteryIgnoring = state.batteryIgnoring,
             rootMethod = state.device?.rootMethod,
+            shizukuStatus = state.shizukuStatus,
             onGrantNotification = onGrantNotification,
             onRequestBattery = onRequestBattery,
             onAutoStart = onAutoStart,
+            onGrantShizuku = onGrantShizuku,
         )
     }
 }

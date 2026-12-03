@@ -77,5 +77,7 @@ dependencies {
     implementation(libs.commons.compress)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

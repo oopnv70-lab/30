@@ -25,6 +25,7 @@ import com.example.kbuilder.R
 import com.example.kbuilder.core.ContainerState
 import com.example.kbuilder.core.DeviceSnapshot
 import com.example.kbuilder.core.Distros
+import com.example.kbuilder.core.ShizukuStatus
 import com.example.kbuilder.ui.HomeUiState
 
 @Composable
@@ -54,9 +55,11 @@ fun EnvironmentCard(
     needsNotification: Boolean,
     batteryIgnoring: Boolean,
     rootMethod: String?,
+    shizukuStatus: ShizukuStatus,
     onGrantNotification: () -> Unit,
     onRequestBattery: () -> Unit,
     onAutoStart: () -> Unit,
+    onGrantShizuku: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
@@ -97,6 +100,22 @@ fun EnvironmentCard(
                 action = "",
                 enabled = false,
                 onClick = {},
+            )
+            EnvRow(
+                label = stringResource(R.string.shizuku),
+                status = when (shizukuStatus) {
+                    ShizukuStatus.NOT_INSTALLED -> stringResource(R.string.shizuku_not_installed)
+                    ShizukuStatus.NOT_RUNNING -> stringResource(R.string.shizuku_not_running)
+                    ShizukuStatus.NOT_GRANTED -> stringResource(R.string.shizuku_not_granted)
+                    ShizukuStatus.GRANTED -> stringResource(R.string.shizuku_granted)
+                },
+                action = if (shizukuStatus == ShizukuStatus.NOT_GRANTED) {
+                    stringResource(R.string.shizuku_grant)
+                } else {
+                    ""
+                },
+                enabled = shizukuStatus == ShizukuStatus.NOT_GRANTED,
+                onClick = onGrantShizuku,
             )
         }
     }

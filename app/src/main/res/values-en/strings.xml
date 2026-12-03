@@ -24,6 +24,12 @@
     <string name="abi">ABI</string>
     <string name="android_version">Android version</string>
     <string name="root">Root</string>
+    <string name="shizuku">Shizuku</string>
+    <string name="shizuku_not_installed">Not installed</string>
+    <string name="shizuku_not_running">Not running</string>
+    <string name="shizuku_not_granted">Not authorized</string>
+    <string name="shizuku_granted">Authorized</string>
+    <string name="shizuku_grant">Authorize</string>
     <string name="not_detected">Not detected</string>
     <string name="reading">Reading…</string>
 
