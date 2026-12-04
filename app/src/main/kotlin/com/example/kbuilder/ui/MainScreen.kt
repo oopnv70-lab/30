@@ -56,6 +56,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kbuilder.R
 import com.example.kbuilder.core.PermissionsHelper
 import com.example.kbuilder.core.ShizukuManager
+import com.example.kbuilder.core.ShizukuStatus
 import com.example.kbuilder.ui.pages.CompilePage
 import com.example.kbuilder.ui.pages.DownloadPage
 import com.example.kbuilder.ui.pages.HomePage
