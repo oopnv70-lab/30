@@ -24,6 +24,39 @@ class KernelBuilder(private val context: Context) {
     fun sourceDir(branch: KernelBranch): File =
         File("/data/local/tmp/kbuild/${branch.id.replace('.', '_')}")
 
+    /**
+     * 源码就绪判定：根目录有 Makefile。
+     * App 进程无权读 /data/local/tmp，必须走 root 探测；su 不可用时一律视为未就绪。
+     */
+    fun isSourceReady(branch: KernelBranch): Boolean {
+        val dirName = branch.id.replace('.', '_')
+        return runCatching {
+            ProcessBuilder("su", "-c", "test -f '/data/local/tmp/kbuild/$dirName/Makefile'")
+                .start()
+                .waitFor() == 0
+        }.getOrDefault(false)
+    }
+
+    /** 一条 root 命令批量探测全部分支，返回源码已就绪的分支 id 集合。 */
+    fun readyBranches(): Set<String> {
+        val checks = KernelBranch.entries.joinToString(" ") { branch ->
+            val dirName = branch.id.replace('.', '_')
+            "test -f '/data/local/tmp/kbuild/$dirName/Makefile' && echo '${branch.id}';"
+        }
+        return runCatching {
+            val process = ProcessBuilder("su", "-c", checks)
+                .redirectErrorStream(true)
+                .start()
+            val ready = process.inputStream.bufferedReader()
+                .readLines()
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .toSet()
+            process.waitFor()
+            ready
+        }.getOrDefault(emptySet())
+    }
+
     fun cancel(rootfs: File) {
         process?.destroyForcibly()
         process = null

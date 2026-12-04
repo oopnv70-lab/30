@@ -65,6 +65,7 @@ data class HomeUiState(
     val downloading: Boolean = false,
     val downloadLog: String = "",
     val kernelDownloaded: Boolean = false,
+    val readyBranches: Set<String> = emptySet(),
     val testingMirrors: Boolean = false,
     val mirrorLatency: Map<String, Long> = emptyMap(),
     val mirrorFailures: Map<String, String> = emptyMap(),
@@ -114,6 +115,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 .filter { installer.isInstalled(rootfs, it) }
                 .map { it.id }
                 .toSet()
+            // 源码就绪以磁盘为准（App 重启/状态重置都不影响），无 root 时无法探测
+            val readySources = if (device.hasRoot) {
+                KernelBuilder(getApplication()).readyBranches()
+            } else {
+                emptySet()
+            }
 
             _state.update {
                 it.copy(
@@ -128,6 +135,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     availableStorageBytes = availableStorage,
                     storageEnough = storageEnough,
                     installedBranches = installed,
+                    readyBranches = readySources,
+                    kernelDownloaded = readySources.contains(branch.id),
                     downloadFamily = it.toolchainBranch.family,
                     loading = false,
                 )
@@ -151,7 +160,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectToolchainBranch(branch: KernelBranch) {
-        _state.update { it.copy(toolchainBranch = branch) }
+        _state.update {
+            it.copy(
+                toolchainBranch = branch,
+                kernelDownloaded = it.readyBranches.contains(branch.id),
+            )
+        }
     }
 
     fun selectFamily(family: KernelFamily) {
@@ -161,7 +175,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             Toolchains.branchesOf(family).first()
         }
-        _state.update { it.copy(downloadFamily = family, toolchainBranch = branch) }
+        _state.update {
+            it.copy(
+                downloadFamily = family,
+                toolchainBranch = branch,
+                kernelDownloaded = it.readyBranches.contains(branch.id),
+            )
+        }
     }
 
     fun installToolchain(branches: List<KernelBranch>) {
@@ -292,6 +312,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     _state.update {
                         it.copy(
                             kernelDownloaded = true,
+                            readyBranches = it.readyBranches + branch.id,
                             downloadLog = it.downloadLog + "\n源码已就绪",
                         )
                     }
@@ -338,6 +359,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 downloading = false,
                 kernelDownloaded = false,
+                readyBranches = it.readyBranches - it.toolchainBranch.id,
                 downloadLog = it.downloadLog + "\n已停止下载，已删除下载内容",
             )
         }
@@ -356,9 +378,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            _state.update { it.copy(buildLog = "正在扫描 defconfig…") }
             val app = getApplication<Application>()
-            val result = KernelBuilder(app)
+            val builder = KernelBuilder(app)
+            if (!builder.isSourceReady(current.toolchainBranch)) {
+                _state.update {
+                    it.copy(buildLog = "未找到 ${current.toolchainBranch.label} 的源码，请先在下载页获取")
+                }
+                return@launch
+            }
+            _state.update { it.copy(buildLog = "正在扫描 defconfig…") }
+            val result = builder
                 .scanDefconfigs(ContainerManager.rootfsDir(app), current.toolchainBranch)
             result.fold(
                 onSuccess = { list ->
@@ -394,10 +423,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun startBuild() {
         val current = _state.value
         if (current.building) return
-        if (!current.kernelDownloaded) {
-            _state.update { it.copy(buildLog = "请先下载内核源码") }
-            return
-        }
         if (current.containerState != ContainerState.READY) {
             _state.update { it.copy(buildLog = "请先安装容器") }
             return
@@ -408,9 +433,20 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            _state.update { it.copy(building = true, buildLog = "", buildArtifact = null) }
             val app = getApplication<Application>()
             val instance = KernelBuilder(app)
+            // 不信内存状态，直接探磁盘：App 重启后 kernelDownloaded 可能丢失
+            if (!instance.isSourceReady(current.toolchainBranch)) {
+                _state.update { state ->
+                    state.copy(
+                        kernelDownloaded = false,
+                        readyBranches = state.readyBranches - current.toolchainBranch.id,
+                        buildLog = "未找到 ${current.toolchainBranch.label} 的源码（以磁盘为准），请先在下载页获取",
+                    )
+                }
+                return@launch
+            }
+            _state.update { it.copy(building = true, buildLog = "", buildArtifact = null) }
             kernelBuilder = instance
             val result = instance.build(
                 ContainerManager.rootfsDir(app),
