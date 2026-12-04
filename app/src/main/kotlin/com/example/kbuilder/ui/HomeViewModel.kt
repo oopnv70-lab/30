@@ -455,11 +455,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(downloadLog = "仓库地址必须以 http(s):// 开头") }
             return
         }
-        // 目录名允许中文/英文；只拦路径分隔符与危险字符
-        val safeName = name.trim().ifBlank {
-            trimmedUrl.substringAfterLast('/').removeSuffix(".git")
-        }.replace(Regex("[/\\\\:*?\"<>|]"), "_").trim()
-        if (safeName.isBlank() || safeName == "." || safeName == "..") {
+        // 目录名允许中文/英文；只拦路径分隔符与危险字符。
+        // 从 URL 推断时只取路径段（去 query）；超长的（如 base64 动态链接）回退为时间戳名，避免 File name too long。
+        val fromUrl = trimmedUrl.substringBefore('?').substringAfterLast('/').removeSuffix(".git")
+        val inferredName = if (name.trim().isBlank() && fromUrl.length > 64) {
+            ""
+        } else {
+            name.trim().ifBlank { fromUrl }
+        }
+        val safeName = inferredName
+            .replace(Regex("[/\\\\:*?\"<>|%]"), "_")
+            .trim()
+            .take(64)
+            .trim('_', '.')
+            .ifBlank { "source-${System.currentTimeMillis()}" }
+        if (safeName == "." || safeName == "..") {
             _state.update { it.copy(downloadLog = "目录名无效") }
             return
         }
