@@ -133,6 +133,10 @@
     <string name="custom_source_hint">Tout dépôt git (noyaux constructeurs, branches, etc.) ; compilé avec LLVM</string>
     <string name="source_type_git">Dépôt Git</string>
     <string name="source_type_archive">Lien d\'archive direct</string>
+    <string name="source_group">Catégorie</string>
+    <string name="add_source_group">Ajouter une catégorie</string>
+    <string name="source_group_name">Nom de la catégorie (toute langue)</string>
+    <string name="source_group_hint">Sépare les sources par origine ; chinois ou anglais</string>
     <string name="downloading">Téléchargement…</string>
     <string name="kernel_ready">Source prête</string>
     <string name="mode_standard">Standard (git clone)</string>

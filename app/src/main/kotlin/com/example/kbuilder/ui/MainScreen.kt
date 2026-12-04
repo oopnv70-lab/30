@@ -243,6 +243,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onSaveCustom = viewModel::saveCustomDistro,
                     onInstallToolchain = viewModel::installToolchain,
                     onCancelToolchain = viewModel::cancelToolchainInstall,
+                    onAddSourceGroup = viewModel::addSourceGroup,
                 )
 
                 tab == AppTab.HOME -> HomePage(

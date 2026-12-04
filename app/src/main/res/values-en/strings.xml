@@ -133,6 +133,10 @@
     <string name="custom_source_hint">Any git repository (vendor kernels, branches, etc.); built with LLVM toolchain</string>
     <string name="source_type_git">Git repository</string>
     <string name="source_type_archive">Direct archive link</string>
+    <string name="source_group">Category</string>
+    <string name="add_source_group">Add source group</string>
+    <string name="source_group_name">Group name (any language)</string>
+    <string name="source_group_hint">Separates source trees by origin; Chinese or English both work</string>
     <string name="downloading">Downloading…</string>
     <string name="kernel_ready">Source ready</string>
     <string name="mode_standard">Standard (git clone)</string>

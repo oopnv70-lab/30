@@ -133,6 +133,10 @@
     <string name="custom_source_hint">支持任意 git 仓库（厂商内核、内核分支等），按 LLVM 工具链编译</string>
     <string name="source_type_git">Git 仓库</string>
     <string name="source_type_archive">直链压缩包</string>
+    <string name="source_group">分类</string>
+    <string name="add_source_group">新增源码分类</string>
+    <string name="source_group_name">分类名称（中文或英文）</string>
+    <string name="source_group_hint">用于区分不同来源的源码目录，可中文或英文</string>
     <string name="downloading">下载中…</string>
     <string name="kernel_ready">源码已就绪</string>
     <string name="mode_standard">标准模式（git clone）</string>

@@ -61,6 +61,7 @@ fun SettingsPage(
     onSaveCustom: (String, String, String) -> Unit,
     onInstallToolchain: (List<KernelBranch>) -> Unit,
     onCancelToolchain: () -> Unit,
+    onAddSourceGroup: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showInstallDialog by remember { mutableStateOf(false) }
@@ -69,6 +70,8 @@ fun SettingsPage(
     var customName by remember { mutableStateOf("") }
     var customUrl by remember { mutableStateOf("") }
     var customSha by remember { mutableStateOf("") }
+    var showGroupDialog by remember { mutableStateOf(false) }
+    var groupName by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
@@ -123,6 +126,10 @@ fun SettingsPage(
             },
             onCancel = onCancelToolchain,
         )
+
+        TextButton(onClick = { showGroupDialog = true }) {
+            Text(stringResource(R.string.add_source_group))
+        }
     }
 
     if (showCustomDialog) {
@@ -169,6 +176,44 @@ fun SettingsPage(
             },
             dismissButton = {
                 TextButton(onClick = { showCustomDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (showGroupDialog) {
+        AlertDialog(
+            onDismissRequest = { showGroupDialog = false },
+            title = { Text(stringResource(R.string.add_source_group)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.source_group_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = groupName,
+                        onValueChange = { groupName = it },
+                        label = { Text(stringResource(R.string.source_group_name)) },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = groupName.isNotBlank(),
+                    onClick = {
+                        onAddSourceGroup(groupName)
+                        groupName = ""
+                        showGroupDialog = false
+                    },
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGroupDialog = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             },

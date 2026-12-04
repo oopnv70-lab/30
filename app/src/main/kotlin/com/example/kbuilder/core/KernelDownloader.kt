@@ -30,12 +30,12 @@ class KernelDownloader(private val context: Context) {
     }
 
     /** 自定义源码下载的取消与清理。 */
-    fun cancelCustom(rootfs: File, name: String) {
+    fun cancelCustom(rootfs: File, name: String, group: String) {
         process?.destroyForcibly()
         process = null
 
-        val hostDir = KbuildPaths.hostDir(KbuildPaths.SOURCE_CUSTOM, name)
-        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(KbuildPaths.SOURCE_CUSTOM, name)}"
+        val hostDir = KbuildPaths.hostDir(group, name)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(group, name)}"
         runCatching {
             ProcessBuilder(
                 "su", "-c",
@@ -100,8 +100,8 @@ class KernelDownloader(private val context: Context) {
 
         ProcessGuard.cleanStale(rootfs)
 
-        val hostDir = KbuildPaths.hostDir(KbuildPaths.SOURCE_CUSTOM, source.name)
-        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(KbuildPaths.SOURCE_CUSTOM, source.name)}"
+        val hostDir = KbuildPaths.hostDir(source.group, source.name)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(source.group, source.name)}"
 
         val inner = File(rootfs, "tmp/kb-fetch-inner.sh")
         inner.parentFile?.mkdirs()
@@ -187,8 +187,8 @@ class KernelDownloader(private val context: Context) {
           SSL_VERIFY='-c http.sslVerify=false'
           CERT_FLAG='--check-certificate=false'
         fi
-        mkdir -p $innerDir
-        cd $innerDir
+        mkdir -p "$innerDir"
+        cd "$innerDir"
         find . -mindepth 1 -maxdepth 1 ! -name 'kb.tar.gz.part' -exec rm -rf {} + 2>/dev/null || true
         """.trimIndent()
 
@@ -242,7 +242,7 @@ class KernelDownloader(private val context: Context) {
 
     private fun customInnerScript(source: CustomSource): String {
         val preamble = innerPreamble(
-            KbuildPaths.innerDir(KbuildPaths.SOURCE_CUSTOM, source.name),
+            KbuildPaths.innerDir(source.group, source.name),
         )
         if (source.type == "archive") {
             val tarArg = when {

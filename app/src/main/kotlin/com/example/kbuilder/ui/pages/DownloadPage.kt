@@ -63,7 +63,7 @@ fun DownloadPage(
     onDownload: () -> Unit,
     onTestMirrors: () -> Unit,
     onCancelDownload: () -> Unit,
-    onDownloadCustom: (String, String, String, String) -> Unit,
+    onDownloadCustom: (String, String, String, String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -73,6 +73,7 @@ fun DownloadPage(
     var customUrl by remember { mutableStateOf("") }
     var customBranch by remember { mutableStateOf("") }
     var customType by remember { mutableStateOf("git") }
+    var customGroup by remember { mutableStateOf("custom") }
 
     Column(
         modifier = modifier
@@ -330,13 +331,32 @@ fun DownloadPage(
                             singleLine = true,
                         )
                     }
+                    Text(
+                        text = stringResource(R.string.source_group),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    state.sourceGroups.forEach { group ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { customGroup = group.id }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = customGroup == group.id,
+                                onClick = { customGroup = group.id },
+                            )
+                            Text(group.label, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
                     enabled = customUrl.startsWith("http"),
                     onClick = {
-                        onDownloadCustom(customName, customUrl, customBranch, customType)
+                        onDownloadCustom(customName, customUrl, customBranch, customType, customGroup)
                         showCustomDialog = false
                     },
                 ) {

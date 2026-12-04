@@ -23,6 +23,8 @@ import com.example.kbuilder.core.Distros
 import com.example.kbuilder.core.MirrorSpeedTester
 import com.example.kbuilder.core.PermissionsHelper
 import com.example.kbuilder.core.PRootLauncher
+import com.example.kbuilder.core.SourceGroup
+import com.example.kbuilder.core.SourceGroups
 import com.example.kbuilder.core.ToolchainInstaller
 import com.example.kbuilder.core.DownloadMode
 import com.example.kbuilder.core.KernelBranch
@@ -73,6 +75,7 @@ data class HomeUiState(
     val readyTargets: Set<String> = emptySet(),
     val targets: List<CompileTarget> = emptyList(),
     val customSources: List<CustomSource> = emptyList(),
+    val sourceGroups: List<SourceGroup> = emptyList(),
     val testingMirrors: Boolean = false,
     val mirrorLatency: Map<String, Long> = emptyMap(),
     val mirrorFailures: Map<String, String> = emptyMap(),
@@ -108,6 +111,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     @Volatile
     private var customDownloadName: String? = null
+
+    @Volatile
+    private var customDownloadGroup: String? = null
 
     private fun targetsFor(customs: List<CustomSource>): List<CompileTarget> =
         KernelBranch.entries.map { branch ->
@@ -151,6 +157,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // 源码就绪以磁盘为准（App 重启/状态重置都不影响），无 root 时无法探测
             val customs = CustomSource.load(getApplication())
             val targets = targetsFor(customs)
+            val groups = SourceGroups.all(getApplication())
+            val scanned = if (device.hasRoot) SourceGroups.scan(getApplication()) else emptyList()
+            val allGroups = (groups + scanned.map { SourceGroup(it, it) }).distinctBy { it.id }
             val readySources = if (device.hasRoot) {
                 KernelBuilder(getApplication()).readyTargets(targets)
             } else {
@@ -173,6 +182,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     readyTargets = readySources,
                     targets = targets,
                     customSources = customs,
+                    sourceGroups = allGroups,
                     kernelDownloaded = readySources.contains("aosp:${branch.id}"),
                     downloadFamily = it.toolchainBranch.family,
                     loading = false,
@@ -393,12 +403,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val app = getApplication<Application>()
         val rootfs = ContainerManager.rootfsDir(app)
         val customName = customDownloadName
+        val customGroup = customDownloadGroup ?: KbuildPaths.SOURCE_CUSTOM
         if (customName != null) {
-            downloader?.cancelCustom(rootfs, customName)
+            downloader?.cancelCustom(rootfs, customName, customGroup)
         } else {
             downloader?.cancel(rootfs, _state.value.toolchainBranch)
         }
         customDownloadName = null
+        customDownloadGroup = null
         _state.update {
             it.copy(
                 downloading = false,
@@ -413,7 +425,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun downloadCustomSource(name: String, url: String, branch: String, type: String) {
+    fun addSourceGroup(label: String) {
+        val trimmed = label.trim()
+        if (trimmed.isEmpty()) return
+        val id = trimmed.replace(Regex("[/\\\\:*?\"<>|]"), "_").trim()
+        if (id.isEmpty() || id == "." || id == "..") return
+        SourceGroups.save(getApplication(), SourceGroup(id, trimmed))
+        _state.update {
+            it.copy(
+                sourceGroups = SourceGroups.all(getApplication()),
+                downloadLog = it.downloadLog + "\n已新增源码分类：$trimmed",
+            )
+        }
+    }
+
+    fun downloadCustomSource(name: String, url: String, branch: String, type: String, group: String) {
         val current = _state.value
         if (current.downloading) return
         if (current.containerState != ContainerState.READY) {
@@ -429,20 +455,28 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(downloadLog = "仓库地址必须以 http(s):// 开头") }
             return
         }
+        // 目录名允许中文/英文；只拦路径分隔符与危险字符
         val safeName = name.trim().ifBlank {
             trimmedUrl.substringAfterLast('/').removeSuffix(".git")
-        }.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        }.replace(Regex("[/\\\\:*?\"<>|]"), "_").trim()
         if (safeName.isBlank() || safeName == "." || safeName == "..") {
             _state.update { it.copy(downloadLog = "目录名无效") }
             return
         }
 
-        val source = CustomSource(safeName, trimmedUrl, branch.trim(), type)
+        val source = CustomSource(
+            safeName,
+            trimmedUrl,
+            branch.trim(),
+            type,
+            group.ifBlank { KbuildPaths.SOURCE_CUSTOM },
+        )
         viewModelScope.launch(Dispatchers.IO) {
             CustomSource.save(getApplication(), source)
             _state.update { it.copy(downloading = true, downloadLog = "") }
             downloadCancelled = false
             customDownloadName = source.name
+            customDownloadGroup = source.group
             val app = getApplication<Application>()
             val instance = KernelDownloader(app)
             downloader = instance

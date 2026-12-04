@@ -95,7 +95,7 @@ class KernelBuilder(private val context: Context) {
             #!/bin/sh
             set -e
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-            cd ${KbuildPaths.innerDir(target.source, target.dir)}
+            cd "${KbuildPaths.innerDir(target.source, target.dir)}"
             ls arch/arm64/configs/*_defconfig 2>/dev/null || true
         """.trimIndent()
 
@@ -176,7 +176,7 @@ class KernelBuilder(private val context: Context) {
             fi
             mkdir -p /etc
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\n' > /etc/resolv.conf
-            cd ${KbuildPaths.innerDir(target.source, target.dir)}
+            cd "${KbuildPaths.innerDir(target.source, target.dir)}"
             mkdir -p out
             echo "==> 配置 ${options.defconfig}"
             make O=out ARCH=arm64 $llvm ${options.defconfig}

@@ -10,9 +10,11 @@ data class CustomSource(
     val branch: String,
     /** git：仓库 clone；archive：压缩包直链（动态重定向）。 */
     val type: String = "git",
+    /** 所属源码分类（kbuild/<group>/<name>），默认 custom；可中文。 */
+    val group: String = KbuildPaths.SOURCE_CUSTOM,
 ) {
     fun toTarget(): CompileTarget =
-        CompileTarget("custom:$name", name, KbuildPaths.SOURCE_CUSTOM, name, true, null)
+        CompileTarget("$group:$name", name, group, name, true, null)
 
     companion object {
         private const val FILE = "custom-sources.txt"
@@ -30,6 +32,8 @@ data class CustomSource(
                         parts[1].trim(),
                         parts.getOrElse(2) { "" }.trim(),
                         parts.getOrElse(3) { "git" }.trim().ifBlank { "git" },
+                        parts.getOrElse(4) { KbuildPaths.SOURCE_CUSTOM }.trim()
+                            .ifBlank { KbuildPaths.SOURCE_CUSTOM },
                     )
                 }
             }
@@ -39,7 +43,9 @@ data class CustomSource(
             val all = load(context).filter { it.name != source.name } + source
             val file = File(context.filesDir, FILE)
             file.parentFile?.mkdirs()
-            file.writeText(all.joinToString("\n") { "${it.name}|${it.url}|${it.branch}|${it.type}" })
+            file.writeText(
+                all.joinToString("\n") { "${it.name}|${it.url}|${it.branch}|${it.type}|${it.group}" },
+            )
         }
     }
 }
