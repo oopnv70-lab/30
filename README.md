@@ -47,6 +47,18 @@ gradle wrapper --gradle-version 9.9.3
 - keystore 不入库，只放 GitHub Secrets；CI 里解码到 `$RUNNER_TEMP` 并在结束时删除。
 - **不提供刷入能力**：APP 只产出并校验 AnyKernel3 zip，绝不调用 `dd` / `flash` / `remount rw`。
 
+## 在手机上编译内核
+
+本工具在手机本地（容器内）直接编译 arm64 内核，不需要电脑，也不需要交叉工具链。
+
+1. 设置页安装容器（推荐 Ubuntu / Debian）并安装对应内核分支的编译工具；
+2. 下载页获取源码：AOSP 预置分支，或自定义 git 仓库 / 直链压缩包（支持动态重定向链接、zip 与两层压缩）；
+3. 编译页选择要编译的源码目标（自动列出已下载的），扫描 defconfig（GKI 分支用 `gki_defconfig`）；
+4. 可选：开启「集成 SukiSU」或导入符合规范的外置构建脚本（root 管理器 / SUSFS / KPM 等）；
+5. 编译完成后在编译页「打包 AnyKernel3」，产物在 `Android/data/com.example.kbuilder/files/outputs/`。
+
+说明：编译在设备本地进行，耗时取决于机型与配置；GKI 默认 Full LTO 在手机上容易内存不足，可在编译页开启「禁用 LTO」。
+
 ## 许可
 
 本项目以 **GPL-3.0-only** 发布，全文见 [LICENSE](LICENSE)。
