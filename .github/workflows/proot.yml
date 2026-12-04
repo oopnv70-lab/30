@@ -7,7 +7,7 @@ on:
       - '.github/workflows/proot.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: proot-${{ github.ref }}
@@ -127,3 +127,20 @@ jobs:
           path: /tmp/proot-src/src/out/
           if-no-files-found: error
           retention-days: 30
+
+      # 二进制入库后 APK 构建才真正带上 PRoot；用 GITHUB_TOKEN 的 push 不会再触发其他 workflow，避免递归
+      - name: 提交二进制到 jniLibs
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp /tmp/proot-src/src/out/libproot.so app/src/main/jniLibs/arm64-v8a/
+          cp /tmp/proot-src/src/out/libproot_loader.so app/src/main/jniLibs/arm64-v8a/
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- app/src/main/jniLibs; then
+            echo "二进制无变化"
+          else
+            git add app/src/main/jniLibs/arm64-v8a
+            git commit -m "更新 PRoot 二进制（CI 构建，对应源码见工作流日志）"
+            git push
+          fi
