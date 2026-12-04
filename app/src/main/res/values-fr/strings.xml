@@ -78,6 +78,10 @@
     <string name="disable_lto_hint">Le GKI active le LTO complet par défaut, souvent trop gourmand en mémoire ; le désactiver permet de compiler, mais le résultat diffère du GKI officiel</string>
     <string name="integrate_sukisu">Intégrer SukiSU (KernelSU)</string>
     <string name="integrate_sukisu_hint">Clone SukiSU Nova et active CONFIG_KSU avant la compilation ; le noyau inclut la gestion root</string>
+    <string name="build_hook">Script de build externe</string>
+    <string name="build_hook_hint">Choisir un .sh exécuté après defconfig, pour root managers, SUSFS, KPM, etc. ; n\'utilisez que des scripts de confiance</string>
+    <string name="build_hook_pick">Choisir le script</string>
+    <string name="build_hook_clear">Effacer</string>
     <string name="scan_defconfig">Scanner les defconfig</string>
     <string name="build_target">Cible</string>
     <string name="build_jobs">Tâches parallèles</string>

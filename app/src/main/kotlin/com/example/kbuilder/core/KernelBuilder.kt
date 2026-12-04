@@ -22,6 +22,8 @@ class KernelBuilder(private val context: Context) {
         val jobs: Int,
         val disableLto: Boolean,
         val integrateSukisu: Boolean,
+        /** 外置构建钩子：defconfig 之后、编译之前执行，用于集成 root 管理器/SUSFS/KPM 等。 */
+        val hookScript: File?,
     )
 
     data class Outcome(val output: String, val artifact: File)
@@ -119,6 +121,13 @@ class KernelBuilder(private val context: Context) {
         check(File(rootfs, "bin/sh").exists()) { "容器缺少 /bin/sh" }
         check(sourceDir(target).isDirectory) { "源码尚未下载" }
 
+        val hook = options.hookScript?.takeIf { it.isFile }
+        if (hook != null) {
+            // 红线：交给 root 执行的脚本必须先过块设备静态检查
+            ScriptGuard.validate(hook.readText())
+            hook.copyTo(File(rootfs, "tmp/kb-hook.sh"), overwrite = true)
+        }
+
         ProcessGuard.cleanStale(rootfs)
 
         val (exit, lines) = execute(rootfs, target, buildScript(target, options), onLine)
@@ -159,6 +168,12 @@ class KernelBuilder(private val context: Context) {
         } else {
             ""
         }
+        val hookBlock = """
+            |if [ -f /tmp/kb-hook.sh ]; then
+            |  echo "==> 执行外置构建脚本"
+            |  sh /tmp/kb-hook.sh
+            |fi
+            """.trimMargin()
         return """
             #!/bin/sh
             set -e
@@ -180,6 +195,7 @@ class KernelBuilder(private val context: Context) {
             mkdir -p out
             echo "==> 配置 ${options.defconfig}"
             make O=out ARCH=arm64 $llvm ${options.defconfig}
+            $hookBlock
             $sukisuBlock
             $ltoBlock
             echo "==> 编译 ${options.target.fileName}（-j${options.jobs}）"

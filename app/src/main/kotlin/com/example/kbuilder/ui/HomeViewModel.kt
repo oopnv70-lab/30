@@ -87,6 +87,7 @@ data class HomeUiState(
     val buildJobs: Int = 4,
     val disableLto: Boolean = true,
     val integrateSukisu: Boolean = false,
+    val hookScriptPath: String? = null,
     val building: Boolean = false,
     val buildStage: String = "",
     val buildStageIndex: Int = 0,
@@ -614,6 +615,38 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(integrateSukisu = enabled) }
     }
 
+    fun setBuildHook(uri: android.net.Uri) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val file = File(ctx.filesDir, "build-hooks/hook.sh")
+                file.parentFile?.mkdirs()
+                ctx.contentResolver.openInputStream(uri)?.use { input ->
+                    file.outputStream().use { input.copyTo(it) }
+                } ?: error("无法读取所选文件")
+                file
+            }.fold(
+                onSuccess = { file ->
+                    _state.update {
+                        it.copy(
+                            hookScriptPath = file.absolutePath,
+                            buildLog = it.buildLog + "\n已导入构建脚本：${file.name}",
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _state.update { it.copy(buildLog = it.buildLog + "\n导入脚本失败：${error.message}") }
+                },
+            )
+        }
+    }
+
+    fun clearBuildHook() {
+        val path = _state.value.hookScriptPath ?: return
+        runCatching { File(path).delete() }
+        _state.update { it.copy(hookScriptPath = null, buildLog = it.buildLog + "\n已清除构建脚本") }
+    }
+
     fun startBuild() {
         val current = _state.value
         if (current.building) return
@@ -672,6 +705,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     jobs = current.buildJobs,
                     disableLto = current.disableLto,
                     integrateSukisu = current.integrateSukisu,
+                    hookScript = current.hookScriptPath?.let { File(it) },
                 ),
             ) { line ->
                 _state.update { state ->

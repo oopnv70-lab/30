@@ -97,6 +97,12 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
         ActivityResultContracts.RequestPermission(),
     ) { }
 
+    val hookPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) viewModel.setBuildHook(uri)
+    }
+
     val grantNotification: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -276,6 +282,8 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onSelectJobs = viewModel::setBuildJobs,
                     onToggleLto = viewModel::setDisableLto,
                     onToggleSukisu = viewModel::setIntegrateSukisu,
+                    onPickHook = { hookPicker.launch(arrayOf("*/*")) },
+                    onClearHook = viewModel::clearBuildHook,
                     onStartBuild = viewModel::startBuild,
                     onCancelBuild = viewModel::cancelBuild,
                     onPackAnyKernel3 = viewModel::packAnyKernel3,

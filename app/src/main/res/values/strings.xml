@@ -78,6 +78,10 @@
     <string name="disable_lto_hint">GKI 默认 Full LTO，手机内存易不足；禁用后能编完，但产物与官方 GKI 不完全一致</string>
     <string name="integrate_sukisu">集成 SukiSU（KernelSU）</string>
     <string name="integrate_sukisu_hint">编译前克隆 SukiSU Nova 并启用 CONFIG_KSU，产物内核自带 root 管理</string>
+    <string name="build_hook">外置构建脚本</string>
+    <string name="build_hook_hint">选择 .sh，在 defconfig 之后执行，可集成 root 管理器、SUSFS、KPM 等；仅使用可信脚本</string>
+    <string name="build_hook_pick">选择脚本</string>
+    <string name="build_hook_clear">清除</string>
     <string name="scan_defconfig">扫描 defconfig</string>
     <string name="build_target">编译目标</string>
     <string name="build_jobs">并行任务</string>

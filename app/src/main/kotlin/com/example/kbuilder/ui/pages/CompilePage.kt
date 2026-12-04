@@ -58,6 +58,8 @@ fun CompilePage(
     onSelectJobs: (Int) -> Unit,
     onToggleLto: (Boolean) -> Unit,
     onToggleSukisu: (Boolean) -> Unit,
+    onPickHook: () -> Unit,
+    onClearHook: () -> Unit,
     onStartBuild: () -> Unit,
     onCancelBuild: () -> Unit,
     onPackAnyKernel3: () -> Unit,
@@ -268,6 +270,25 @@ fun CompilePage(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.build_hook), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = state.hookScriptPath?.substringAfterLast('/')
+                        ?: stringResource(R.string.build_hook_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onPickHook, enabled = !state.building) {
+                        Text(stringResource(R.string.build_hook_pick))
+                    }
+                    if (state.hookScriptPath != null) {
+                        TextButton(onClick = onClearHook, enabled = !state.building) {
+                            Text(stringResource(R.string.build_hook_clear))
+                        }
                     }
                 }
             }
