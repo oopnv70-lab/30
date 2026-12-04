@@ -145,6 +145,15 @@ class KernelBuilder(private val context: Context) {
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
             export TMPDIR=/tmp
             export TERM=dumb
+            # 按分支隔离的工具链（Alpine 用 apk --root 装到这里）；有就优先于系统工具
+            TOOLCHAIN=/root/toolchains/${branch.id}
+            if [ -d "${'$'}TOOLCHAIN/usr/bin" ]; then
+              export PATH="${'$'}TOOLCHAIN/usr/bin:${'$'}TOOLCHAIN/bin:${'$'}PATH"
+              export LD_LIBRARY_PATH="${'$'}TOOLCHAIN/usr/lib:${'$'}TOOLCHAIN/lib"
+              echo "==> 使用分支工具链 ${'$'}TOOLCHAIN"
+            else
+              echo "==> 使用系统工具链"
+            fi
             mkdir -p /etc
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\n' > /etc/resolv.conf
             cd ${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}

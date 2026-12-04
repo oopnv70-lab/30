@@ -137,7 +137,7 @@ class KernelDownloader(private val context: Context) {
             fi
             mkdir -p ${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}
             cd ${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}
-            find . -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
+            find . -mindepth 1 -maxdepth 1 ! -name 'kb.tar.gz.part' -exec rm -rf {} + 2>/dev/null || true
             """.trimIndent()
 
         val body = if (mode == DownloadMode.FAST && mirror.supportsArchive) {
@@ -145,12 +145,15 @@ class KernelDownloader(private val context: Context) {
             val strip = if (mirror.id == "github") "--strip-components=1" else ""
             """
             |# aria2 的 -o 是相对 --dir（默认 cwd）的文件名，写绝对路径会被拼进下载目录；
-            |# 用纯文件名下到当前目录（bind 后即宿主 kbuild/<分支>），解压完立刻删
+            |# 用纯文件名下到当前目录（bind 后即宿主 kbuild/<分支>），-c 断点续传，超时/低速自动重试
             |if command -v aria2c >/dev/null 2>&1; then
-            |  aria2c -x16 -s16 -k1M --allow-overwrite=true --auto-file-renaming=false ${'$'}CERT_FLAG -o kb.tar.gz.part "$url"
+            |  aria2c -x16 -s16 -k1M -c --allow-overwrite=true --auto-file-renaming=false \
+            |    --connect-timeout=15 --timeout=60 --max-tries=3 --retry-wait=5 \
+            |    ${'$'}CERT_FLAG -o kb.tar.gz.part "$url"
             |else
             |  echo "aria2 不可用，回退单流下载"
-            |  curl -fL --retry 3 -o kb.tar.gz.part "$url"
+            |  curl -fL --retry 3 --retry-delay 5 --connect-timeout 15 \
+            |    --speed-limit 1024 --speed-time 60 -C - -o kb.tar.gz.part "$url"
             |fi
             |tar -xzf kb.tar.gz.part -C . $strip
             |rm -f kb.tar.gz.part
@@ -165,7 +168,9 @@ class KernelDownloader(private val context: Context) {
                 ""
             }
             fallbackNote + """
-            |git ${'$'}SSL_VERIFY clone --depth=1 --single-branch -b "$ackBranch" "${mirror.baseUrl}" .
+            |# 低速超过 60 秒自动断开，避免卡死无反馈；--progress 让非 tty 也能看到进度
+            |git ${'$'}SSL_VERIFY -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 \
+            |  clone --progress --depth=1 --single-branch -b "$ackBranch" "${mirror.baseUrl}" .
             |test -f ./Makefile || { echo "clone 完成但未找到 Makefile"; exit 1; }
             |echo "CLONE_READY"
             """.trimMargin()

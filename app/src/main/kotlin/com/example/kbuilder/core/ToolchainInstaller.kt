@@ -39,6 +39,11 @@ class ToolchainInstaller(private val context: Context) {
 
         ProcessGuard.cleanStale(rootfs)
 
+        // 上次中途失败/被杀可能留下未完成目录，先清掉再装（已完成的跳过）
+        branches.filter { !isInstalled(rootfs, it) }.forEach { branch ->
+            File(rootfs, "$TOOLCHAIN_DIR/${branch.id}").deleteRecursively()
+        }
+
         val inner = File(rootfs, "tmp/kb-install-inner.sh")
         inner.parentFile?.mkdirs()
         inner.writeText(innerScript(distroId, branches))
