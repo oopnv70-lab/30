@@ -7,8 +7,6 @@ on:
         description: 'defconfig 名（相对 arch/arm64/configs，可带 vendor/ 前缀）'
         required: true
         default: 'vendor/xxx_defconfig'
-  push:
-    tags: ['k*']
 
 permissions:
   contents: write

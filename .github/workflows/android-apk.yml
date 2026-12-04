@@ -1,11 +1,11 @@
 name: 构建 Android APK
 
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
-  pull_request:
+  # 手动触发（Actions 页面 Run workflow，或 API workflow_dispatch）
   workflow_dispatch:
+  # 仅在打 v* 标签时自动构建并发版（发版专用，日常提交不构建）
+  push:
+    tags: ['v*']
 
 permissions:
   contents: write
