@@ -255,7 +255,8 @@ class KernelDownloader(private val context: Context) {
                 |# 动态直链：跟随重定向下载压缩包（-L），解压后校验 Makefile
                 |ARCHIVE=source.tar.part
                 |curl -fL --retry 3 --retry-delay 5 --connect-timeout 15 \
-                |  --speed-limit 1024 --speed-time 60 -C - -o "${'$'}ARCHIVE" "${source.url}"
+                |  --speed-limit 1024 --speed-time 60 -C - -o "${'$'}ARCHIVE" "${source.url}" \
+                |  -w "重定向后地址：%{url_effective}（HTTP %{http_code}）\n"
                 |tar $tarArg "${'$'}ARCHIVE" -C .
                 |rm -f "${'$'}ARCHIVE"
                 |# 有的包套了一层目录，Makefile 不在根就上移一层
