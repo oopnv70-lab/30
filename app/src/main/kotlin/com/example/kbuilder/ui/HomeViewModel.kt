@@ -548,14 +548,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val label = "${current.buildBranch.label}-${current.defconfig}"
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(packing = true, packagePath = null) }
-            val result = runCatching {
-                AnyKernel3Packer(getApplication()).pack(
-                    File(artifact),
-                    label,
-                ) { line ->
-                    _state.update {
-                        it.copy(buildLog = (it.buildLog + "\n" + line).takeLast(20000))
-                    }
+            val result = AnyKernel3Packer(getApplication()).pack(
+                File(artifact),
+                label,
+            ) { line ->
+                _state.update {
+                    it.copy(buildLog = (it.buildLog + "\n" + line).takeLast(20000))
                 }
             }
             result.fold(

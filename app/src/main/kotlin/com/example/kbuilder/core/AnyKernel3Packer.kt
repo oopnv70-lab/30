@@ -32,7 +32,7 @@ class AnyKernel3Packer(private val context: Context) {
         kernelImage: File,
         label: String,
         onProgress: (String) -> Unit,
-    ): Packed = runCatching {
+    ): Result<Packed> = runCatching {
         check(kernelImage.isFile) { "找不到内核产物：${kernelImage.absolutePath}" }
         check(kernelImage.name in supportedImages) {
             "AnyKernel3 不支持 ${kernelImage.name}，请选择 Image / Image.gz / Image.gz-dtb"
