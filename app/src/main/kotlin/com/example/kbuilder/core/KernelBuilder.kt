@@ -193,8 +193,16 @@ class KernelBuilder(private val context: Context) {
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\n' > /etc/resolv.conf
             cd "${KbuildPaths.innerDir(target.source, target.dir)}"
             mkdir -p out
-            echo "==> 配置 ${options.defconfig}"
-            make O=out ARCH=arm64 $llvm ${options.defconfig}
+            DEFCONFIG=${options.defconfig}
+            if [ ! -f "arch/arm64/configs/${'$'}DEFCONFIG" ]; then
+              if [ -f arch/arm64/configs/gki_defconfig ]; then
+                DEFCONFIG=gki_defconfig
+              elif [ -f arch/arm64/configs/defconfig ]; then
+                DEFCONFIG=defconfig
+              fi
+            fi
+            echo "==> 配置 ${'$'}DEFCONFIG"
+            make O=out ARCH=arm64 $llvm ${'$'}DEFCONFIG
             $hookBlock
             $sukisuBlock
             $ltoBlock

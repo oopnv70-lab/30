@@ -276,17 +276,14 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                 tab == AppTab.COMPILE -> CompilePage(
                     state = state,
                     onSelectBuildTarget = viewModel::selectBuildTarget,
-                    onScanDefconfigs = viewModel::scanDefconfigs,
-                    onSelectDefconfig = viewModel::selectDefconfig,
-                    onSelectTarget = viewModel::selectBuildTarget,
                     onSelectJobs = viewModel::setBuildJobs,
                     onToggleLto = viewModel::setDisableLto,
                     onToggleSukisu = viewModel::setIntegrateSukisu,
                     onPickHook = { hookPicker.launch(arrayOf("*/*")) },
                     onClearHook = viewModel::clearBuildHook,
+                    onToggleSkipAk3 = viewModel::setSkipAk3,
                     onStartBuild = viewModel::startBuild,
                     onCancelBuild = viewModel::cancelBuild,
-                    onPackAnyKernel3 = viewModel::packAnyKernel3,
                 )
 
                 else -> TasksPage()

@@ -2,7 +2,6 @@ package com.example.kbuilder.ui.pages
 
 import android.widget.Toast
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -41,10 +41,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.example.kbuilder.R
-import com.example.kbuilder.core.BuildTarget
 import com.example.kbuilder.core.CompileTarget
 import com.example.kbuilder.core.ContainerState
-import com.example.kbuilder.core.KernelBranch
 import com.example.kbuilder.ui.HomeUiState
 import kotlinx.coroutines.delay
 
@@ -52,17 +50,14 @@ import kotlinx.coroutines.delay
 fun CompilePage(
     state: HomeUiState,
     onSelectBuildTarget: (CompileTarget) -> Unit,
-    onScanDefconfigs: () -> Unit,
-    onSelectDefconfig: (String) -> Unit,
-    onSelectTarget: (BuildTarget) -> Unit,
     onSelectJobs: (Int) -> Unit,
     onToggleLto: (Boolean) -> Unit,
     onToggleSukisu: (Boolean) -> Unit,
     onPickHook: () -> Unit,
     onClearHook: () -> Unit,
+    onToggleSkipAk3: (Boolean) -> Unit,
     onStartBuild: () -> Unit,
     onCancelBuild: () -> Unit,
-    onPackAnyKernel3: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -162,96 +157,8 @@ fun CompilePage(
                     text = stringResource(R.string.build_options),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Spacer(Modifier.height(8.dp))
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "defconfig: ${state.defconfig}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onScanDefconfigs, enabled = !state.building) {
-                        Text(stringResource(R.string.scan_defconfig))
-                    }
-                }
-
-                state.defconfigs.forEach { name ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = !state.building) { onSelectDefconfig(name) }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = state.defconfig == name,
-                            onClick = { onSelectDefconfig(name) },
-                            enabled = !state.building,
-                        )
-                        Text(name, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.build_target), style = MaterialTheme.typography.titleSmall)
-                BuildTarget.entries.forEach { target ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = !state.building) { onSelectTarget(target) }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = state.buildTarget == target,
-                            onClick = { onSelectTarget(target) },
-                            enabled = !state.building,
-                        )
-                        Text(target.fileName, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.build_jobs), style = MaterialTheme.typography.titleSmall)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    listOf(1, 2, 4, 8).forEach { jobs ->
-                        Row(
-                            modifier = Modifier
-                                .clickable(enabled = !state.building) { onSelectJobs(jobs) }
-                                .padding(end = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = state.buildJobs == jobs,
-                                onClick = { onSelectJobs(jobs) },
-                                enabled = !state.building,
-                            )
-                            Text("$jobs", style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(
-                        checked = state.disableLto,
-                        onCheckedChange = onToggleLto,
-                        enabled = !state.building,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = stringResource(R.string.disable_lto),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = stringResource(R.string.disable_lto_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
+                // 集成方案（上移）
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(
@@ -273,6 +180,50 @@ fun CompilePage(
                     }
                 }
 
+                // 并行任务
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.build_jobs), style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    listOf(1, 2, 4, 8).forEach { jobs ->
+                        Row(
+                            modifier = Modifier
+                                .clickable(enabled = !state.building) { onSelectJobs(jobs) }
+                                .padding(end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = state.buildJobs == jobs,
+                                onClick = { onSelectJobs(jobs) },
+                                enabled = !state.building,
+                            )
+                            Text("$jobs", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+
+                // 禁用 LTO
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(
+                        checked = state.disableLto,
+                        onCheckedChange = onToggleLto,
+                        enabled = !state.building,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.disable_lto),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = stringResource(R.string.disable_lto_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                // 外置构建脚本
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.build_hook), style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -290,6 +241,28 @@ fun CompilePage(
                         TextButton(onClick = onClearHook, enabled = !state.building) {
                             Text(stringResource(R.string.build_hook_clear))
                         }
+                    }
+                }
+
+                // 不打包 AnyKernel3
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(
+                        checked = state.skipAk3,
+                        onCheckedChange = onToggleSkipAk3,
+                        enabled = !state.building,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.skip_ak3),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = stringResource(R.string.skip_ak3_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -339,7 +312,6 @@ fun CompilePage(
             )
             Spacer(Modifier.height(6.dp))
             if (state.building) {
-                // 不定进度：圆角柱状条 + 流动动画（阶段内无可靠百分比）
                 LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -363,15 +335,6 @@ fun CompilePage(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(
-                onClick = onPackAnyKernel3,
-                enabled = state.buildArtifact != null && !state.packing && !state.building,
-            ) {
-                Text(stringResource(if (state.packing) R.string.packing else R.string.pack_anykernel))
-            }
         }
 
         state.packagePath?.let { path ->

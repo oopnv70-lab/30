@@ -20,6 +20,7 @@ import com.example.kbuilder.core.DeviceProbe
 import com.example.kbuilder.core.DeviceSnapshot
 import com.example.kbuilder.core.Distro
 import com.example.kbuilder.core.Distros
+import com.example.kbuilder.core.KernelPackagePacker
 import com.example.kbuilder.core.MirrorSpeedTester
 import com.example.kbuilder.core.PermissionsHelper
 import com.example.kbuilder.core.PRootLauncher
@@ -87,6 +88,7 @@ data class HomeUiState(
     val buildJobs: Int = 4,
     val disableLto: Boolean = true,
     val integrateSukisu: Boolean = false,
+    val skipAk3: Boolean = false,
     val hookScriptPath: String? = null,
     val hookScriptName: String? = null,
     val building: Boolean = false,
@@ -616,6 +618,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(integrateSukisu = enabled) }
     }
 
+    fun setSkipAk3(enabled: Boolean) {
+        _state.update { it.copy(skipAk3 = enabled) }
+    }
+
     fun setBuildHook(uri: android.net.Uri) {
         val ctx = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
@@ -729,8 +735,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 ContainerManager.rootfsDir(app),
                 current.compileTarget,
                 KernelBuilder.Options(
-                    defconfig = current.defconfig,
-                    target = current.buildTarget,
+                    // UI 不再暴露 defconfig 与编译目标：统一用 Image，
+                    // 脚本内部会按源码树自动回退到 gki_defconfig / defconfig
+                    defconfig = "gki_defconfig",
+                    target = BuildTarget.IMAGE,
                     jobs = current.buildJobs,
                     disableLto = current.disableLto,
                     integrateSukisu = current.integrateSukisu,
@@ -760,8 +768,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             kernelBuilder = null
+            var artifact: File? = null
             result.fold(
                 onSuccess = { outcome ->
+                    artifact = outcome.artifact
                     _state.update {
                         it.copy(
                             buildArtifact = outcome.artifact.absolutePath,
@@ -779,6 +789,38 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     buildElapsedMs = System.currentTimeMillis() - it.buildStartedAt,
                 )
             }
+
+            // 编译成功后自动打包：默认 AnyKernel3，「不打包」开启时改打普通 zip
+            val produced = artifact ?: return@launch
+            _state.update { it.copy(packing = true, buildLog = it.buildLog + "\n开始自动打包…") }
+            val label = current.compileTarget.label
+            val packed = runCatching {
+                if (current.skipAk3) {
+                    KernelPackagePacker.packPlain(getApplication(), produced, label)
+                } else {
+                    AnyKernel3Packer(getApplication()).pack(produced, label) { line ->
+                        _state.update { state ->
+                            state.copy(buildLog = (state.buildLog + "\n" + line).takeLast(20000))
+                        }
+                    }.getOrThrow()
+                }
+            }
+            packed.fold(
+                onSuccess = { zip ->
+                    _state.update {
+                        it.copy(
+                            packing = false,
+                            packagePath = zip.absolutePath,
+                            buildLog = it.buildLog + "\n刷机包：${zip.absolutePath}",
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _state.update {
+                        it.copy(packing = false, buildLog = it.buildLog + "\n自动打包失败：${error.message}")
+                    }
+                },
+            )
         }
     }
 
