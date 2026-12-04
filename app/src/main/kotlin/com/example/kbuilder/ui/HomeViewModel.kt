@@ -88,6 +88,7 @@ data class HomeUiState(
     val disableLto: Boolean = true,
     val integrateSukisu: Boolean = false,
     val hookScriptPath: String? = null,
+    val hookScriptName: String? = null,
     val building: Boolean = false,
     val buildStage: String = "",
     val buildStageIndex: Int = 0,
@@ -624,18 +625,40 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 ctx.contentResolver.openInputStream(uri)?.use { input ->
                     file.outputStream().use { input.copyTo(it) }
                 } ?: error("无法读取所选文件")
-                file
+
+                val text = file.readText()
+                check(text.lineSequence().firstOrNull()?.startsWith("#!") == true) {
+                    "脚本缺少 shebang（第一行应为 #!/bin/sh）"
+                }
+                check(text.contains("KBUILD-HOOK:")) {
+                    "脚本缺少规范标记 # KBUILD-HOOK: v1"
+                }
+                check(file.length() < 1_000_000) { "脚本过大（超过 1 MB）" }
+                val name = text.lineSequence()
+                    .firstOrNull { it.startsWith("# KBUILD-NAME:") }
+                    ?.substringAfter(':')?.trim()?.ifBlank { null }
+                    ?: file.name
+                file to name
             }.fold(
-                onSuccess = { file ->
+                onSuccess = { (file, name) ->
                     _state.update {
                         it.copy(
                             hookScriptPath = file.absolutePath,
-                            buildLog = it.buildLog + "\n已导入构建脚本：${file.name}",
+                            hookScriptName = name,
+                            buildLog = it.buildLog + "\n已导入构建脚本：$name（规范校验通过）",
                         )
                     }
                 },
                 onFailure = { error ->
-                    _state.update { it.copy(buildLog = it.buildLog + "\n导入脚本失败：${error.message}") }
+                    runCatching { File(ctx.filesDir, "build-hooks/hook.sh").delete() }
+                    _state.update {
+                        it.copy(
+                            hookScriptPath = null,
+                            hookScriptName = null,
+                            buildLog = it.buildLog +
+                                "\n导入失败：${error.message}\n脚本规范：第一行 #!/bin/sh，并包含 # KBUILD-HOOK: v1 标记",
+                        )
+                    }
                 },
             )
         }
@@ -644,7 +667,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun clearBuildHook() {
         val path = _state.value.hookScriptPath ?: return
         runCatching { File(path).delete() }
-        _state.update { it.copy(hookScriptPath = null, buildLog = it.buildLog + "\n已清除构建脚本") }
+        _state.update {
+            it.copy(
+                hookScriptPath = null,
+                hookScriptName = null,
+                buildLog = it.buildLog + "\n已清除构建脚本",
+            )
+        }
     }
 
     fun startBuild() {

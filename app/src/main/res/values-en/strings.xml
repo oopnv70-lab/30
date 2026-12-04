@@ -82,6 +82,9 @@
     <string name="build_hook_hint">Pick a .sh executed after defconfig, for root managers, SUSFS, KPM, etc.; only use trusted scripts</string>
     <string name="build_hook_pick">Pick script</string>
     <string name="build_hook_clear">Clear</string>
+    <string name="build_mode">Build mode</string>
+    <string name="build_mode_builtin">Built-in SukiSU</string>
+    <string name="build_mode_external">External script</string>
     <string name="scan_defconfig">Scan defconfig</string>
     <string name="build_target">Target</string>
     <string name="build_jobs">Parallel jobs</string>

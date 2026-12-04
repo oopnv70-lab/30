@@ -82,6 +82,9 @@
     <string name="build_hook_hint">选择 .sh，在 defconfig 之后执行，可集成 root 管理器、SUSFS、KPM 等；仅使用可信脚本</string>
     <string name="build_hook_pick">选择脚本</string>
     <string name="build_hook_clear">清除</string>
+    <string name="build_mode">构建方案</string>
+    <string name="build_mode_builtin">内置 SukiSU</string>
+    <string name="build_mode_external">外置脚本</string>
     <string name="scan_defconfig">扫描 defconfig</string>
     <string name="build_target">编译目标</string>
     <string name="build_jobs">并行任务</string>

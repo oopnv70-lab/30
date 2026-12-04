@@ -276,7 +276,8 @@ fun CompilePage(
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.build_hook), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    text = state.hookScriptPath?.substringAfterLast('/')
+                    text = state.hookScriptPath
+                        ?.let { state.hookScriptName ?: it.substringAfterLast('/') }
                         ?: stringResource(R.string.build_hook_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -292,6 +293,19 @@ fun CompilePage(
                     }
                 }
             }
+        }
+
+        val usingBuiltin = state.integrateSukisu
+        val usingExternal = state.hookScriptPath != null
+        if (usingBuiltin || usingExternal) {
+            Text(
+                text = stringResource(R.string.build_mode) + ": " + listOfNotNull(
+                    if (usingBuiltin) stringResource(R.string.build_mode_builtin) else null,
+                    if (usingExternal) stringResource(R.string.build_mode_external) else null,
+                ).joinToString(" + "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
