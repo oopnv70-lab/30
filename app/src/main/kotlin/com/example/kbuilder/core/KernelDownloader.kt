@@ -246,32 +246,49 @@ class KernelDownloader(private val context: Context) {
         )
         if (source.type == "archive") {
             return preamble + "\n" + """
-                |# 动态直链：跟随重定向下载（-L），按文件头 magic 识别真实格式后解压
+                |# 动态直链：跟随重定向下载（-L），按文件头识别格式；支持最多两层压缩
                 |ARCHIVE=source.part
                 |curl -fL --retry 3 --retry-delay 5 --connect-timeout 15 \
                 |  --speed-limit 1024 --speed-time 60 -C - -o "${'$'}ARCHIVE" "${source.url}" \
                 |  -w "重定向后地址：%{url_effective}（HTTP %{http_code}）\n"
-                |MAGIC=${'$'}(head -c 4 "${'$'}ARCHIVE" | od -An -tx1 | tr -d ' \n')
-                |echo "文件头：${'$'}MAGIC"
-                |case "${'$'}MAGIC" in
-                |  504b0304*)
-                |    if command -v unzip >/dev/null 2>&1; then
-                |      unzip -o -q "${'$'}ARCHIVE" -d .
-                |    else
-                |      busybox unzip -o -q "${'$'}ARCHIVE" -d .
-                |    fi ;;
-                |  1f8b*) tar -xzf "${'$'}ARCHIVE" -C . ;;
-                |  fd377a58*) tar -xJf "${'$'}ARCHIVE" -C . ;;
-                |  28b52ffd*) tar --zstd -xf "${'$'}ARCHIVE" -C . ;;
-                |  *) tar -xf "${'$'}ARCHIVE" -C . ;;
-                |esac
-                |rm -f "${'$'}ARCHIVE"
-                |# 有的包套了一层目录，Makefile 不在根就上移一层
-                |if [ ! -f ./Makefile ]; then
-                |  d=${'$'}(find . -maxdepth 3 -name Makefile | head -n1 | xargs -r dirname)
+                |extract_any() {
+                |  f="${'$'}1"
+                |  MAGIC=${'$'}(head -c 4 "${'$'}f" | od -An -tx1 | tr -d ' \n')
+                |  echo "文件头：${'$'}MAGIC"
+                |  case "${'$'}MAGIC" in
+                |    504b0304*)
+                |      if command -v unzip >/dev/null 2>&1; then
+                |        unzip -o -q "${'$'}f" -d .
+                |      else
+                |        busybox unzip -o -q "${'$'}f" -d .
+                |      fi ;;
+                |    1f8b*) tar -xzf "${'$'}f" -C . ;;
+                |    fd377a58*) tar -xJf "${'$'}f" -C . ;;
+                |    28b52ffd*) tar --zstd -xf "${'$'}f" -C . ;;
+                |    *) tar -xf "${'$'}f" -C . ;;
+                |  esac
+                |}
+                |lift_makefile() {
+                |  d=${'$'}(find . -maxdepth 5 -name Makefile -not -path '*/Documentation/*' -not -path '*/tools/*' | head -n1 | xargs -r dirname)
                 |  if [ -n "${'$'}d" ] && [ "${'$'}d" != "." ]; then
                 |    for f in "${'$'}d"/* "${'$'}d"/.[!.]*; do [ -e "${'$'}f" ] && mv "${'$'}f" .; done
                 |    rm -rf "${'$'}d"
+                |  fi
+                |}
+                |extract_any "${'$'}ARCHIVE"
+                |rm -f "${'$'}ARCHIVE"
+                |# 第一层：套了目录就把含 Makefile 的目录内容上移
+                |if [ ! -f ./Makefile ]; then lift_makefile; fi
+                |# 第二层：包里还套着压缩包（如 Code_Opensource/Code_Opensource.tar.gz）就再解一次
+                |if [ ! -f ./Makefile ]; then
+                |  inner=${'$'}(find . -maxdepth 3 -type f \
+                |    \( -name '*.tar.gz' -o -name '*.tgz' -o -name '*.zip' \
+                |       -o -name '*.tar.xz' -o -name '*.tar.zst' \) | head -n1)
+                |  if [ -n "${'$'}inner" ]; then
+                |    echo "发现内层压缩包：${'$'}inner"
+                |    extract_any "${'$'}inner"
+                |    rm -f "${'$'}inner"
+                |    lift_makefile
                 |  fi
                 |fi
                 |test -f ./Makefile || { echo "解压完成但未找到 Makefile"; exit 1; }
