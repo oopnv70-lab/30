@@ -10,6 +10,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 
 class ContainerInstaller(private val context: Context) {
 
@@ -26,8 +27,15 @@ class ContainerInstaller(private val context: Context) {
             val archive = File(context.cacheDir, distro.archiveName)
             val checksumFile = File(context.cacheDir, "checksum-${distro.id}.txt")
 
-            onProgress(0f, "下载校验文件")
-            download(distro.checksumUrl, checksumFile) { _, _ -> }
+            val expected = distro.checksumSha?.takeIf { it.isNotBlank() } ?: run {
+                onProgress(0f, "下载校验文件")
+                download(
+                    checkNotNull(distro.checksumUrl) { "${distro.displayName} 没有校验地址" },
+                    checksumFile,
+                ) { _, _ -> }
+                expectedHash(checksumFile.readText(), distro.archiveName)
+                    ?: error("校验文件里找不到 ${distro.archiveName} 的哈希")
+            }
 
             onProgress(0f, "下载 ${distro.displayName}")
             download(distro.archiveUrl, archive) { received, total ->
@@ -38,10 +46,9 @@ class ContainerInstaller(private val context: Context) {
                 )
             }
 
-            onProgress(1f, "校验 SHA-256")
-            val expected = expectedHash(checksumFile.readText(), distro.archiveName)
-            checkNotNull(expected) { "校验文件里找不到 ${distro.archiveName} 的哈希" }
-            check(expected.equals(sha256(archive), ignoreCase = true)) { "SHA-256 不匹配" }
+            onProgress(1f, "校验文件")
+            val algorithm = if (expected.length == 128) "SHA-512" else "SHA-256"
+            check(expected.equals(hash(archive, algorithm), ignoreCase = true)) { "$algorithm 不匹配" }
 
             onProgress(1f, "解压 rootfs")
             extract(archive, rootfs)
@@ -60,10 +67,10 @@ class ContainerInstaller(private val context: Context) {
             .map { it.trim() }
             .firstOrNull { it.contains(archiveName) }
             ?.substringBefore(' ')
-            ?.takeIf { it.length == 64 }
+            ?.takeIf { it.length == 64 || it.length == 128 }
         if (fromTable != null) return fromTable
 
-        return text.trim().substringBefore(' ').takeIf { it.length == 64 }
+        return text.trim().substringBefore(' ').takeIf { it.length == 64 || it.length == 128 }
     }
 
     private fun download(url: String, destination: File, onProgress: (Long, Long) -> Unit) {
@@ -89,8 +96,8 @@ class ContainerInstaller(private val context: Context) {
         connection.disconnect()
     }
 
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
+    private fun hash(file: File, algorithm: String): String {
+        val digest = MessageDigest.getInstance(algorithm)
         file.inputStream().use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
@@ -106,10 +113,15 @@ class ContainerInstaller(private val context: Context) {
         val symlinks = mutableListOf<Pair<File, String>>()
         val hardlinks = mutableListOf<Pair<File, String>>()
 
+        val compressed = when {
+            archive.name.endsWith(".tar.xz") -> XZCompressorInputStream(archive.inputStream().buffered())
+            archive.name.endsWith(".tar.gz") || archive.name.endsWith(".tgz") ->
+                GzipCompressorInputStream(archive.inputStream().buffered())
+            else -> archive.inputStream().buffered()
+        }
+
         target.mkdirs()
-        TarArchiveInputStream(
-            GzipCompressorInputStream(archive.inputStream().buffered()),
-        ).use { tar ->
+        TarArchiveInputStream(compressed).use { tar ->
             var entry: TarArchiveEntry? = tar.nextEntry
             while (entry != null) {
                 val output = File(target, entry.name)

@@ -290,6 +290,23 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun openAutoStartSettings(): Boolean =
         PermissionsHelper.openAutoStartSettings(getApplication())
 
+    fun saveCustomDistro(displayName: String, url: String, sha: String) {
+        val app = getApplication<Application>()
+        val archiveName = url.substringAfterLast('/').substringBefore('?')
+        val distro = Distro(
+            id = "custom",
+            displayName = displayName.ifBlank { "自定义镜像" },
+            archiveName = archiveName,
+            sizeMb = 0,
+            libc = "自定义",
+            archiveUrl = url,
+            checksumSha = sha,
+            note = "用户提供的镜像地址",
+        )
+        ContainerManager.saveCustomDistro(app, distro)
+        _state.update { it.copy(selectedDistro = distro) }
+    }
+
     fun testContainer() {
         val current = _state.value
         if (current.containerState != ContainerState.READY || current.installing) return

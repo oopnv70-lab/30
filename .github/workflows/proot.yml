@@ -137,10 +137,10 @@ jobs:
           cp /tmp/proot-src/src/out/libproot_loader.so app/src/main/jniLibs/arm64-v8a/
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          if git diff --quiet -- app/src/main/jniLibs; then
+          git add -A app/src/main/jniLibs
+          if git diff --cached --quiet; then
             echo "二进制无变化"
           else
-            git add app/src/main/jniLibs/arm64-v8a
             git commit -m "更新 PRoot 二进制（CI 构建，对应源码见工作流日志）"
             git push
           fi

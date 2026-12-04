@@ -50,6 +50,12 @@
     <string name="installed_prefix">已安装：</string>
     <string name="install_container">安装容器</string>
     <string name="test_container">测试 PRoot</string>
+    <string name="custom_image">自定义镜像</string>
+    <string name="custom_hint">填写 tar.gz / tar.xz 直链与 64 位 SHA-256（SHA-512 也支持），来源需自行确认可信</string>
+    <string name="custom_name">名称（可留空）</string>
+    <string name="custom_url">镜像直链</string>
+    <string name="custom_sha">SHA-256</string>
+    <string name="save">保存</string>
     <string name="installing">部署中…</string>
     <string name="ready">已就绪</string>
     <string name="not_deployed">未部署</string>

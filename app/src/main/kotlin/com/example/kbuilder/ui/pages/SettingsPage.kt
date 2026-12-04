@@ -21,6 +21,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,12 +58,17 @@ fun SettingsPage(
     onSelectDistro: (String) -> Unit,
     onInstallContainer: () -> Unit,
     onTestContainer: () -> Unit,
+    onSaveCustom: (String, String, String) -> Unit,
     onInstallToolchain: (List<KernelBranch>) -> Unit,
     onCancelToolchain: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showInstallDialog by remember { mutableStateOf(false) }
     var selectedBranches by remember { mutableStateOf<Set<KernelBranch>>(emptySet()) }
+    var showCustomDialog by remember { mutableStateOf(false) }
+    var customName by remember { mutableStateOf("") }
+    var customUrl by remember { mutableStateOf("") }
+    var customSha by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
@@ -104,6 +110,7 @@ fun SettingsPage(
             onSelectDistro = onSelectDistro,
             onInstall = onInstallContainer,
             onTest = onTestContainer,
+            onCustom = { showCustomDialog = true },
         )
 
         ToolchainCard(
@@ -115,6 +122,56 @@ fun SettingsPage(
                 showInstallDialog = true
             },
             onCancel = onCancelToolchain,
+        )
+    }
+
+    if (showCustomDialog) {
+        AlertDialog(
+            onDismissRequest = { showCustomDialog = false },
+            title = { Text(stringResource(R.string.custom_image)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.custom_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = customName,
+                        onValueChange = { customName = it },
+                        label = { Text(stringResource(R.string.custom_name)) },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = customUrl,
+                        onValueChange = { customUrl = it },
+                        label = { Text(stringResource(R.string.custom_url)) },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = customSha,
+                        onValueChange = { customSha = it },
+                        label = { Text(stringResource(R.string.custom_sha)) },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = customUrl.startsWith("http") &&
+                        (customSha.length == 64 || customSha.length == 128),
+                    onClick = {
+                        onSaveCustom(customName, customUrl.trim(), customSha.trim())
+                        showCustomDialog = false
+                    },
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCustomDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 

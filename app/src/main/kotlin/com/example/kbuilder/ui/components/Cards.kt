@@ -19,9 +19,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.kbuilder.R
+import com.example.kbuilder.core.ContainerManager
 import com.example.kbuilder.core.ContainerState
 import com.example.kbuilder.core.DeviceSnapshot
 import com.example.kbuilder.core.Distros
@@ -127,15 +129,19 @@ fun ContainerCard(
     onSelectDistro: (String) -> Unit,
     onInstall: () -> Unit,
     onTest: () -> Unit,
+    onCustom: () -> Unit,
 ) {
+    val context = LocalContext.current
     val installed = state.containerState == ContainerState.READY
+    val distros = ContainerManager.allDistros(context)
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(R.string.container), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(
                 text = if (installed) {
-                    stringResource(R.string.installed_prefix) + Distros.find(state.installedDistroId).displayName
+                    stringResource(R.string.installed_prefix) +
+                        ContainerManager.findDistro(context, state.installedDistroId).displayName
                 } else {
                     stringResource(R.string.container_hint)
                 },
@@ -144,7 +150,7 @@ fun ContainerCard(
             )
             Spacer(Modifier.height(8.dp))
 
-            Distros.all.forEach { distro ->
+            distros.forEach { distro ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -161,7 +167,10 @@ fun ContainerCard(
                     )
                     Column {
                         Text(
-                            text = "${distro.displayName} · ${distro.libc} · ${distro.sizeMb} MB",
+                            text = listOfNotNull(
+                                "${distro.displayName} · ${distro.libc}",
+                                distro.sizeMb.takeIf { it > 0 }?.let { "$it MB" },
+                            ).joinToString(" · "),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
@@ -185,6 +194,11 @@ fun ContainerCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+
+            Spacer(Modifier.height(4.dp))
+            TextButton(onClick = onCustom, enabled = !installed && !state.installing) {
+                Text(stringResource(R.string.custom_image))
             }
 
             Spacer(Modifier.height(12.dp))

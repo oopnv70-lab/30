@@ -7,8 +7,9 @@ data class Distro(
     val sizeMb: Int,
     val libc: String,
     val archiveUrl: String,
-    val checksumUrl: String,
     val note: String,
+    val checksumUrl: String? = null,
+    val checksumSha: String? = null,
 )
 
 object Distros {
@@ -35,7 +36,18 @@ object Distros {
         note = "glibc 环境，兼容厂商脚本与预编译工具",
     )
 
-    val all: List<Distro> = listOf(alpine, ubuntu)
+    val debian = Distro(
+        id = "debian",
+        displayName = "Debian 12",
+        archiveName = "debian-12-genericcloud-arm64.tar.xz",
+        sizeMb = 197,
+        libc = "glibc",
+        archiveUrl = "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-arm64.tar.xz",
+        checksumUrl = "https://cloud.debian.org/images/cloud/bookworm/latest/SHA512SUMS",
+        note = "完整发行版，含 systemd 与完整软件源，下载约 200 MB",
+    )
+
+    val all: List<Distro> = listOf(alpine, ubuntu, debian)
 
     val default: Distro = alpine
 

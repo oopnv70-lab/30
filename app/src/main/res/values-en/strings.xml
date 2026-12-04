@@ -50,6 +50,12 @@
     <string name="installed_prefix">Installed: </string>
     <string name="install_container">Install container</string>
     <string name="test_container">Test PRoot</string>
+    <string name="custom_image">Custom image</string>
+    <string name="custom_hint">Direct link to a tar.gz / tar.xz plus its SHA-256 (SHA-512 also accepted); verify the source yourself</string>
+    <string name="custom_name">Name (optional)</string>
+    <string name="custom_url">Image URL</string>
+    <string name="custom_sha">SHA-256</string>
+    <string name="save">Save</string>
     <string name="installing">Deploying…</string>
     <string name="ready">Ready</string>
     <string name="not_deployed">Not deployed</string>
