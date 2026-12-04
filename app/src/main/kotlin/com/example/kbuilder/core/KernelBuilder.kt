@@ -2,6 +2,7 @@ package com.example.kbuilder.core
 
 import android.content.Context
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 enum class BuildTarget(val fileName: String) {
     IMAGE("Image"),
@@ -22,38 +23,49 @@ class KernelBuilder(private val context: Context) {
     private var process: Process? = null
 
     fun sourceDir(branch: KernelBranch): File =
-        File("/data/local/tmp/kbuild/${branch.id.replace('.', '_')}")
+        File(KbuildPaths.hostDir(branch.id))
+
+    enum class SourceProbe { READY, MISSING, PROBE_FAILED }
 
     /**
-     * 源码就绪判定：根目录有 Makefile。
-     * App 进程无权读 /data/local/tmp，必须走 root 探测；su 不可用时一律视为未就绪。
+     * 源码就绪判定：根目录有 Makefile。App 进程无权读 /data/local/tmp，必须走 root。
+     * 授权弹窗没点完会超时——按探测失败算，不能把存在的源码误判成不存在。
      */
-    fun isSourceReady(branch: KernelBranch): Boolean {
-        val dirName = branch.id.replace('.', '_')
-        return runCatching {
-            ProcessBuilder("su", "-c", "test -f '/data/local/tmp/kbuild/$dirName/Makefile'")
-                .start()
-                .waitFor() == 0
-        }.getOrDefault(false)
+    fun probeSource(branch: KernelBranch): SourceProbe = try {
+        val process = ProcessBuilder(
+            "su", "-c",
+            "test -f '${KbuildPaths.hostDir(branch.id)}/Makefile'",
+        ).start()
+        if (!process.waitFor(10, TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            SourceProbe.PROBE_FAILED
+        } else if (process.exitValue() == 0) {
+            SourceProbe.READY
+        } else {
+            SourceProbe.MISSING
+        }
+    } catch (e: Exception) {
+        SourceProbe.PROBE_FAILED
     }
 
     /** 一条 root 命令批量探测全部分支，返回源码已就绪的分支 id 集合。 */
     fun readyBranches(): Set<String> {
         val checks = KernelBranch.entries.joinToString(" ") { branch ->
-            val dirName = branch.id.replace('.', '_')
-            "test -f '/data/local/tmp/kbuild/$dirName/Makefile' && echo '${branch.id}';"
+            "test -f '${KbuildPaths.hostDir(branch.id)}/Makefile' && echo '${branch.id}';"
         }
         return runCatching {
             val process = ProcessBuilder("su", "-c", checks)
                 .redirectErrorStream(true)
                 .start()
-            val ready = process.inputStream.bufferedReader()
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                return@runCatching emptySet()
+            }
+            process.inputStream.bufferedReader()
                 .readLines()
                 .map { it.trim() }
                 .filter { it.isNotBlank() }
                 .toSet()
-            process.waitFor()
-            ready
         }.getOrDefault(emptySet())
     }
 
@@ -71,12 +83,11 @@ class KernelBuilder(private val context: Context) {
     }
 
     fun scanDefconfigs(rootfs: File, branch: KernelBranch): Result<List<String>> = runCatching {
-        val dirName = branch.id.replace('.', '_')
         val script = """
             #!/bin/sh
             set -e
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-            cd /root/kbuild/$dirName
+            cd ${KbuildPaths.innerDir(branch.id)}
             ls arch/arm64/configs/*_defconfig 2>/dev/null || true
         """.trimIndent()
 
@@ -110,7 +121,6 @@ class KernelBuilder(private val context: Context) {
     }
 
     private fun buildScript(branch: KernelBranch, options: Options): String {
-        val dirName = branch.id.replace('.', '_')
         val llvm = if (branch.usesLlvm) "LLVM=1 LLVM_IAS=1" else ""
         return """
             #!/bin/sh
@@ -120,7 +130,7 @@ class KernelBuilder(private val context: Context) {
             export TERM=dumb
             mkdir -p /etc
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\n' > /etc/resolv.conf
-            cd /root/kbuild/$dirName
+            cd ${KbuildPaths.innerDir(branch.id)}
             mkdir -p out
             echo "==> 配置 ${options.defconfig}"
             make O=out ARCH=arm64 $llvm ${options.defconfig}
@@ -164,9 +174,8 @@ class KernelBuilder(private val context: Context) {
     }
 
     private fun outerScript(rootfs: File, branch: KernelBranch): String {
-        val dirName = branch.id.replace('.', '_')
-        val hostDir = "/data/local/tmp/kbuild/$dirName"
-        val bindDir = "${rootfs.absolutePath}/root/kbuild/$dirName"
+        val hostDir = KbuildPaths.hostDir(branch.id)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(branch.id)}"
         return """
             #!/bin/sh
             ROOTFS='${rootfs.absolutePath}'

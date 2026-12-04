@@ -12,7 +12,7 @@ object ProcessGuard {
 
     fun cleanStale(rootfs: File) {
         val path = rootfs.absolutePath
-        val bindRoot = "$path/root/kbuild"
+        val bindRoot = "$path${KbuildPaths.INNER_ROOT}"
         val command = buildString {
             append("pkill -f 'chroot $path' >/dev/null 2>&1 || true; ")
             append("pkill -f 'chroot $path/' >/dev/null 2>&1 || true; ")

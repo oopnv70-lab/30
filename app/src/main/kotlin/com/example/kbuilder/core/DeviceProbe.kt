@@ -45,7 +45,8 @@ object DeviceProbe {
 
     private fun canUseSu(): Boolean = try {
         val process = ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start()
-        if (!process.waitFor(3, TimeUnit.SECONDS)) {
+        // 首次调用会触发 Magisk/KernelSU 的授权弹窗，3 秒不够用户点完，误判成无 root
+        if (!process.waitFor(10, TimeUnit.SECONDS)) {
             process.destroyForcibly()
             false
         } else {

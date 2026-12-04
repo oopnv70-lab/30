@@ -57,7 +57,7 @@ data class HomeUiState(
     val toolchainDone: Int = 0,
     val toolchainEtaSeconds: Int = 0,
     val installingBranches: List<KernelBranch> = emptyList(),
-    val shizukuStatus: ShizukuStatus = ShizukuStatus.NOT_INSTALLED,
+    val shizukuStatus: ShizukuStatus = ShizukuStatus.NOT_RUNNING,
     val installedBranches: Set<String> = emptySet(),
     val toolchainLog: String = "",
     val mirrorId: String = KernelSources.default.id,
@@ -129,7 +129,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     installedDistroId = installedId,
                     selectedDistro = installedId?.let(Distros::find) ?: it.selectedDistro,
                     batteryIgnoring = PermissionsHelper.isIgnoringBatteryOptimizations(getApplication()),
-                    shizukuStatus = ShizukuManager.status(getApplication()),
+                    shizukuStatus = ShizukuManager.status(),
                     showGuide = !prefs.getBoolean("guide_dismissed", false),
                     language = prefs.getString(KEY_LANGUAGE, "zh") ?: "zh",
                     availableStorageBytes = availableStorage,
@@ -380,11 +380,22 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             val builder = KernelBuilder(app)
-            if (!builder.isSourceReady(current.toolchainBranch)) {
-                _state.update {
-                    it.copy(buildLog = "未找到 ${current.toolchainBranch.label} 的源码，请先在下载页获取")
+            when (builder.probeSource(current.toolchainBranch)) {
+                KernelBuilder.SourceProbe.MISSING -> {
+                    _state.update {
+                        it.copy(buildLog = "未找到 ${current.toolchainBranch.label} 的源码，请先在下载页获取")
+                    }
+                    return@launch
                 }
-                return@launch
+                KernelBuilder.SourceProbe.PROBE_FAILED -> {
+                    _state.update {
+                        it.copy(
+                            buildLog = "源码状态探测失败：root 未授权或超时，请在 Magisk/KernelSU 里允许本应用后重试",
+                        )
+                    }
+                    return@launch
+                }
+                KernelBuilder.SourceProbe.READY -> Unit
             }
             _state.update { it.copy(buildLog = "正在扫描 defconfig…") }
             val result = builder
@@ -436,15 +447,26 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val app = getApplication<Application>()
             val instance = KernelBuilder(app)
             // 不信内存状态，直接探磁盘：App 重启后 kernelDownloaded 可能丢失
-            if (!instance.isSourceReady(current.toolchainBranch)) {
-                _state.update { state ->
-                    state.copy(
-                        kernelDownloaded = false,
-                        readyBranches = state.readyBranches - current.toolchainBranch.id,
-                        buildLog = "未找到 ${current.toolchainBranch.label} 的源码（以磁盘为准），请先在下载页获取",
-                    )
+            when (instance.probeSource(current.toolchainBranch)) {
+                KernelBuilder.SourceProbe.MISSING -> {
+                    _state.update { state ->
+                        state.copy(
+                            kernelDownloaded = false,
+                            readyBranches = state.readyBranches - current.toolchainBranch.id,
+                            buildLog = "未找到 ${current.toolchainBranch.label} 的源码，请先在下载页获取",
+                        )
+                    }
+                    return@launch
                 }
-                return@launch
+                KernelBuilder.SourceProbe.PROBE_FAILED -> {
+                    _state.update {
+                        it.copy(
+                            buildLog = "源码状态探测失败：root 未授权或超时，请在 Magisk/KernelSU 里允许本应用后重试",
+                        )
+                    }
+                    return@launch
+                }
+                KernelBuilder.SourceProbe.READY -> Unit
             }
             _state.update { it.copy(building = true, buildLog = "", buildArtifact = null) }
             kernelBuilder = instance

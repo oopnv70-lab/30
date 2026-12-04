@@ -15,9 +15,8 @@ class KernelDownloader(private val context: Context) {
         process?.destroyForcibly()
         process = null
 
-        val dirName = branch.id.replace('.', '_')
-        val hostDir = "/data/local/tmp/kbuild/$dirName"
-        val bindDir = "${rootfs.absolutePath}/root/kbuild/$dirName"
+        val hostDir = KbuildPaths.hostDir(branch.id)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(branch.id)}"
         runCatching {
             ProcessBuilder(
                 "su", "-c",
@@ -41,13 +40,12 @@ class KernelDownloader(private val context: Context) {
 
         ProcessGuard.cleanStale(rootfs)
 
-        val dirName = branch.id.replace('.', '_')
-        val hostDir = "/data/local/tmp/kbuild/$dirName"
-        val bindDir = "${rootfs.absolutePath}/root/kbuild/$dirName"
+        val hostDir = KbuildPaths.hostDir(branch.id)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(branch.id)}"
 
         val inner = File(rootfs, "tmp/kb-fetch-inner.sh")
         inner.parentFile?.mkdirs()
-        inner.writeText(innerScript(mirror, branch, mode, dirName))
+        inner.writeText(innerScript(mirror, branch, mode))
         inner.setExecutable(true, false)
 
         val outer = File(context.filesDir, "kb-fetch-outer.sh")
@@ -110,7 +108,6 @@ class KernelDownloader(private val context: Context) {
         mirror: KernelMirror,
         branch: KernelBranch,
         mode: DownloadMode,
-        dirName: String,
     ): String {
         val ackBranch = Toolchains.ackBranch(branch)
         val preamble = """
@@ -138,8 +135,8 @@ class KernelDownloader(private val context: Context) {
               SSL_VERIFY='-c http.sslVerify=false'
               CERT_FLAG='--check-certificate=false'
             fi
-            mkdir -p /root/kbuild/$dirName
-            cd /root/kbuild/$dirName
+            mkdir -p ${KbuildPaths.innerDir(branch.id)}
+            cd ${KbuildPaths.innerDir(branch.id)}
             find . -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
             """.trimIndent()
 

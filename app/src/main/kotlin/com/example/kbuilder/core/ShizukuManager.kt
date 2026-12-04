@@ -1,11 +1,9 @@
 package com.example.kbuilder.core
 
-import android.content.Context
 import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
 
 enum class ShizukuStatus {
-    NOT_INSTALLED,
     NOT_RUNNING,
     NOT_GRANTED,
     GRANTED,
@@ -14,18 +12,13 @@ enum class ShizukuStatus {
 /**
  * Shizuku 提供 adb shell 级别的权限：能读写 /data/local/tmp、执行 shell 命令，
  * 但拿不到 chroot 需要的 root。所以它适合作为「无 root 时的特权通道」。
+ *
+ * 状态检测不依赖 Shizuku 的包名：binder 通了就说明某个兼容实现（官方或任意第三方分支版）
+ * 正在运行。写死包名会让换壳版本全部被误判为「未安装」。
  */
 object ShizukuManager {
 
-    private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
-
-    fun isInstalled(context: Context): Boolean = runCatching {
-        context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0)
-    }.isSuccess
-
-    fun status(context: Context): ShizukuStatus {
-        if (!isInstalled(context)) return ShizukuStatus.NOT_INSTALLED
-
+    fun status(): ShizukuStatus {
         // binder 未就绪时调用 Shizuku 方法会抛 IllegalStateException
         val binderAlive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
         if (!binderAlive) return ShizukuStatus.NOT_RUNNING

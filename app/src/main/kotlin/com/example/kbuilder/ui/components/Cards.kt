@@ -106,7 +106,6 @@ fun EnvironmentCard(
             EnvRow(
                 label = stringResource(R.string.shizuku),
                 status = when (shizukuStatus) {
-                    ShizukuStatus.NOT_INSTALLED -> stringResource(R.string.shizuku_not_installed)
                     ShizukuStatus.NOT_RUNNING -> stringResource(R.string.shizuku_not_running)
                     ShizukuStatus.NOT_GRANTED -> stringResource(R.string.shizuku_not_granted)
                     ShizukuStatus.GRANTED -> stringResource(R.string.shizuku_granted)
