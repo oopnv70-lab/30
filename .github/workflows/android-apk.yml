@@ -44,15 +44,9 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
 
-      # 返回类型必须与 runCatching 的返回值成对：函数签名写 Result<T>，不能写裸类型
+      # 返回类型必须与 runCatching 的返回值成对：直接返回 Result<T>，或解包成具体类型
       - name: 检查 Kotlin 返回类型与 runCatching 配对
-        run: |
-          bad=$(grep -rnE "fun .*: [A-Za-z0-9_.]+ = runCatching" app/src/main/kotlin || true)
-          if [ -n "$bad" ]; then
-            echo "$bad"
-            echo "函数返回类型必须写成 Result<T> 才能直接接 runCatching"
-            exit 1
-          fi
+        run: python3 ci/check-run-catching.py
 
       # 有 KEYSTORE_BASE64 就用它；没有就每次随机生成，签名不一致的升级问题由 LSPosed 模块绕过
       - name: 准备签名密钥
