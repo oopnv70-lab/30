@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kbuilder.KbuilderApplication.Companion.KEY_LANGUAGE
 import com.example.kbuilder.KbuilderApplication.Companion.PREFS
+import com.example.kbuilder.core.AnyKernel3Packer
 import com.example.kbuilder.core.BuildTarget
 import com.example.kbuilder.core.ContainerInstaller
 import com.example.kbuilder.core.ContainerManager
@@ -30,6 +31,7 @@ import com.example.kbuilder.core.KernelDownloader
 import com.example.kbuilder.core.KernelSources
 import com.example.kbuilder.core.ShizukuManager
 import com.example.kbuilder.core.ShizukuStatus
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,6 +80,8 @@ data class HomeUiState(
     val building: Boolean = false,
     val buildLog: String = "",
     val buildArtifact: String? = null,
+    val packing: Boolean = false,
+    val packagePath: String? = null,
     val loading: Boolean = true,
 )
 
@@ -530,6 +534,47 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val app = getApplication<Application>()
         kernelBuilder?.cancel(ContainerManager.rootfsDir(app))
         _state.update { it.copy(building = false, buildLog = it.buildLog + "\n已停止编译") }
+    }
+
+    fun packAnyKernel3() {
+        val current = _state.value
+        if (current.packing) return
+        val artifact = current.buildArtifact
+        if (artifact == null) {
+            _state.update { it.copy(buildLog = it.buildLog + "\n请先完成编译再打包") }
+            return
+        }
+
+        val label = "${current.buildBranch.label}-${current.defconfig}"
+        viewModelScope.launch(Dispatchers.IO) {
+            _state.update { it.copy(packing = true, packagePath = null) }
+            val result = runCatching {
+                AnyKernel3Packer(getApplication()).pack(
+                    File(artifact),
+                    label,
+                ) { line ->
+                    _state.update {
+                        it.copy(buildLog = (it.buildLog + "\n" + line).takeLast(20000))
+                    }
+                }
+            }
+            result.fold(
+                onSuccess = { packed ->
+                    _state.update {
+                        it.copy(
+                            packing = false,
+                            packagePath = packed.zip.absolutePath,
+                            buildLog = it.buildLog + "\n刷机包：${packed.zip.absolutePath}",
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _state.update {
+                        it.copy(packing = false, buildLog = it.buildLog + "\n打包失败：${error.message}")
+                    }
+                },
+            )
+        }
     }
 
     fun requestBatteryOptimization(): Boolean =

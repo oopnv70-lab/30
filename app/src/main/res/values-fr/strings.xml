@@ -79,6 +79,9 @@
     <string name="building">Compilation…</string>
     <string name="stop_build">Arrêter la compilation</string>
     <string name="build_artifact">Artefact</string>
+    <string name="pack_anykernel">Empaqueter AnyKernel3</string>
+    <string name="packing">Empaquetage…</string>
+    <string name="package_path">Zip flashable</string>
 
     <string name="safety_note">Cette application ne produit et ne vérifie que le zip flashable. Elle n\'écrit jamais dans une partition.</string>
 

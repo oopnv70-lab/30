@@ -79,6 +79,9 @@
     <string name="building">Building…</string>
     <string name="stop_build">Stop build</string>
     <string name="build_artifact">Artifact</string>
+    <string name="pack_anykernel">Pack AnyKernel3</string>
+    <string name="packing">Packing…</string>
+    <string name="package_path">Flashable zip</string>
 
     <string name="safety_note">This app only produces and verifies the flashable zip. It never writes to any partition.</string>
 

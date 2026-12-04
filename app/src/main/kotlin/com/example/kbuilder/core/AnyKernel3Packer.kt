@@ -1,0 +1,174 @@
+package com.example.kbuilder.core
+
+import android.content.Context
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+/**
+ * 用官方 AnyKernel3 模板把内核镜像打成设备无关的刷机包。
+ *
+ * 兼容性策略（用户明确要求，不改分区、不锁机型）：
+ * - do.devicecheck=0：不强制校验机型；
+ * - BLOCK=auto、IS_SLOT_DEVICE=auto：刷入时自动探测当前 boot 分区与活动 slot，
+ *   探测失败 ak3-core.sh 会 abort，不会写错分区；
+ * - do.systemless=0：不依赖 Magisk 环境，TWRP / 电脑端工具 / root 后 App 内刷入都可用。
+ */
+class AnyKernel3Packer(private val context: Context) {
+
+    data class Result(val zip: File)
+
+    private val supportedImages = setOf(
+        "Image", "Image.gz", "Image.gz-dtb",
+        "Image.lz4", "Image.lz4-dtb", "Image.bz2", "Image.bz2-dtb",
+        "Image.lzma", "Image.lzma-dtb", "Image.xz", "Image.xz-dtb",
+        "zImage", "zImage-dtb",
+    )
+
+    fun pack(
+        kernelImage: File,
+        label: String,
+        onProgress: (String) -> Unit,
+    ): Result = runCatching {
+        check(kernelImage.isFile) { "找不到内核产物：${kernelImage.absolutePath}" }
+        check(kernelImage.name in supportedImages) {
+            "AnyKernel3 不支持 ${kernelImage.name}，请选择 Image / Image.gz / Image.gz-dtb"
+        }
+
+        val template = prepareTemplate(onProgress)
+        val stage = File(context.cacheDir, "ak3-stage")
+        stage.deleteRecursively()
+        template.copyRecursively(stage, overwrite = true)
+
+        onProgress("写入通用 anykernel.sh")
+        File(stage, "anykernel.sh").writeText(genericAnyKernel(label))
+
+        onProgress("放入内核镜像 ${kernelImage.name}")
+        kernelImage.copyTo(File(stage, kernelImage.name), overwrite = true)
+
+        val outputDir = File(context.getExternalFilesDir(null), "outputs").apply { mkdirs() }
+        val safeLabel = label.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('_').ifBlank { "kernel" }
+        val out = File(outputDir, "AnyKernel3-$safeLabel-${System.currentTimeMillis()}.zip")
+
+        onProgress("组装 zip")
+        zipDirectory(stage, out)
+        verify(out)
+        onProgress("刷机包已生成")
+        Result(out)
+    }
+
+    private fun prepareTemplate(onProgress: (String) -> Unit): File {
+        val root = File(context.cacheDir, "ak3-template/AnyKernel3-master")
+        if (File(root, "anykernel.sh").isFile) return root
+
+        onProgress("下载 AnyKernel3 模板")
+        val archive = File(context.cacheDir, "ak3-template.zip")
+        val connection = (URL(TEMPLATE_URL).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 60_000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "kbuilder")
+        }
+        connection.inputStream.use { input ->
+            archive.outputStream().use { input.copyTo(it) }
+        }
+        connection.disconnect()
+
+        val unpackRoot = File(context.cacheDir, "ak3-template")
+        unpackRoot.deleteRecursively()
+        unpackRoot.mkdirs()
+        ZipFile(archive).use { zip ->
+            zip.entries().asSequence().forEach { entry ->
+                val target = File(unpackRoot, entry.name)
+                if (entry.isDirectory) {
+                    target.mkdirs()
+                } else {
+                    target.parentFile?.mkdirs()
+                    zip.getInputStream(entry).use { input ->
+                        target.outputStream().use { input.copyTo(it) }
+                    }
+                }
+            }
+        }
+        archive.delete()
+        check(File(root, "anykernel.sh").isFile) { "模板解压后缺少 anykernel.sh" }
+        return root
+    }
+
+    private fun genericAnyKernel(label: String): String = """
+        ### AnyKernel3 Ramdisk Mod Script
+        ## osm0sis @ xda-developers (template), repacked by KBuilder
+
+        ### AnyKernel setup
+        properties() { '
+        kernel.string=$label
+        do.devicecheck=0
+        do.modules=0
+        do.systemless=0
+        do.cleanup=1
+        do.cleanuponabort=0
+        device.name1=
+        device.name2=
+        device.name3=
+        device.name4=
+        device.name5=
+        supported.versions=
+        supported.patchlevels=
+        supported.vendorpatchlevels=
+        '; } # end properties
+
+        ### AnyKernel install
+        ## boot files attributes
+        boot_attributes() {
+        set_perm_recursive 0 0 755 644 ${'$'}RAMDISK/*;
+        set_perm_recursive 0 0 750 750 ${'$'}RAMDISK/init* ${'$'}RAMDISK/sbin;
+        } # end attributes
+
+        # boot shell variables
+        BLOCK=auto;
+        IS_SLOT_DEVICE=auto;
+        RAMDISK_COMPRESSION=auto;
+        PATCH_VBMETA_FLAG=auto;
+
+        # import functions/variables and setup patching - see for reference (DO NOT REMOVE)
+        . tools/ak3-core.sh;
+
+        # boot install
+        dump_boot;
+        write_boot;
+    """.trimIndent()
+
+    private fun zipDirectory(dir: File, out: File) {
+        ZipOutputStream(out.outputStream().buffered()).use { zos ->
+            dir.walkTopDown().forEach { file ->
+                val name = file.relativeTo(dir).invariantSeparatorsPath
+                if (name.isEmpty()) return@forEach
+                if (file.isDirectory) {
+                    zos.putNextEntry(ZipEntry("$name/"))
+                    zos.closeEntry()
+                } else {
+                    zos.putNextEntry(ZipEntry(name))
+                    file.inputStream().use { it.copyTo(zos) }
+                    zos.closeEntry()
+                }
+            }
+        }
+    }
+
+    private fun verify(zip: File) {
+        ZipFile(zip).use { zf ->
+            val names = zf.entries().asSequence().map { it.name }.toSet()
+            check("anykernel.sh" in names) { "校验失败：缺少 anykernel.sh" }
+            check("META-INF/com/google/android/update-binary" in names) { "校验失败：缺少 update-binary" }
+            check(names.any { it.substringAfterLast('/') in supportedImages }) { "校验失败：缺少内核镜像" }
+            check("LICENSE" in names) { "校验失败：缺少 AK3 许可文件" }
+        }
+    }
+
+    private companion object {
+        const val TEMPLATE_URL = "https://codeload.github.com/osm0sis/AnyKernel3/zip/refs/heads/master"
+    }
+}

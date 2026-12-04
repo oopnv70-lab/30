@@ -264,6 +264,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onToggleLto = viewModel::setDisableLto,
                     onStartBuild = viewModel::startBuild,
                     onCancelBuild = viewModel::cancelBuild,
+                    onPackAnyKernel3 = viewModel::packAnyKernel3,
                 )
 
                 else -> TasksPage()

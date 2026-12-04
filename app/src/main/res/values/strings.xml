@@ -79,6 +79,9 @@
     <string name="building">编译中…</string>
     <string name="stop_build">停止编译</string>
     <string name="build_artifact">产物</string>
+    <string name="pack_anykernel">打包 AnyKernel3</string>
+    <string name="packing">打包中…</string>
+    <string name="package_path">刷机包</string>
 
     <string name="safety_note">本应用只产出并校验刷机包，不会写入任何分区。</string>
 

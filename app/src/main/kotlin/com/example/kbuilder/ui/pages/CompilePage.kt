@@ -49,6 +49,7 @@ fun CompilePage(
     onToggleLto: (Boolean) -> Unit,
     onStartBuild: () -> Unit,
     onCancelBuild: () -> Unit,
+    onPackAnyKernel3: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -252,6 +253,23 @@ fun CompilePage(
         state.buildArtifact?.let { path ->
             Text(
                 text = "${stringResource(R.string.build_artifact)}: $path",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(
+                onClick = onPackAnyKernel3,
+                enabled = state.buildArtifact != null && !state.packing && !state.building,
+            ) {
+                Text(stringResource(if (state.packing) R.string.packing else R.string.pack_anykernel))
+            }
+        }
+
+        state.packagePath?.let { path ->
+            Text(
+                text = "${stringResource(R.string.package_path)}: $path",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
