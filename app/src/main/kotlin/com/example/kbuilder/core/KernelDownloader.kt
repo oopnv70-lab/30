@@ -144,14 +144,17 @@ class KernelDownloader(private val context: Context) {
             val url = KernelSources.archiveUrl(mirror, ackBranch)
             val strip = if (mirror.id == "github") "--strip-components=1" else ""
             """
+            |# aria2 的 -o 是相对 --dir（默认 cwd）的文件名，写绝对路径会被拼进下载目录；
+            |# 用纯文件名下到当前目录（bind 后即宿主 kbuild/<分支>），解压完立刻删
             |if command -v aria2c >/dev/null 2>&1; then
-            |  aria2c -x16 -s16 -k1M --allow-overwrite=true --auto-file-renaming=false ${'$'}CERT_FLAG -o /tmp/kb.tar.gz "$url"
+            |  aria2c -x16 -s16 -k1M --allow-overwrite=true --auto-file-renaming=false ${'$'}CERT_FLAG -o kb.tar.gz.part "$url"
             |else
             |  echo "aria2 不可用，回退单流下载"
-            |  curl -fL --retry 3 -o /tmp/kb.tar.gz "$url"
+            |  curl -fL --retry 3 -o kb.tar.gz.part "$url"
             |fi
-            |tar -xzf /tmp/kb.tar.gz -C . $strip
-            |rm -f /tmp/kb.tar.gz
+            |tar -xzf kb.tar.gz.part -C . $strip
+            |rm -f kb.tar.gz.part
+            |test -f ./Makefile || { echo "解压完成但未找到 Makefile，包可能不完整"; exit 1; }
             |echo "FAST_READY"
             """.trimMargin()
         } else {
@@ -163,6 +166,7 @@ class KernelDownloader(private val context: Context) {
             }
             fallbackNote + """
             |git ${'$'}SSL_VERIFY clone --depth=1 --single-branch -b "$ackBranch" "${mirror.baseUrl}" .
+            |test -f ./Makefile || { echo "clone 完成但未找到 Makefile"; exit 1; }
             |echo "CLONE_READY"
             """.trimMargin()
         }
