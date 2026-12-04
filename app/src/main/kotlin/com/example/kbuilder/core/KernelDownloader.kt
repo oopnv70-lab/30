@@ -15,8 +15,8 @@ class KernelDownloader(private val context: Context) {
         process?.destroyForcibly()
         process = null
 
-        val hostDir = KbuildPaths.hostDir(branch.id)
-        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(branch.id)}"
+        val hostDir = KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, branch.id)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}"
         runCatching {
             ProcessBuilder(
                 "su", "-c",
@@ -40,8 +40,8 @@ class KernelDownloader(private val context: Context) {
 
         ProcessGuard.cleanStale(rootfs)
 
-        val hostDir = KbuildPaths.hostDir(branch.id)
-        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(branch.id)}"
+        val hostDir = KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, branch.id)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}"
 
         val inner = File(rootfs, "tmp/kb-fetch-inner.sh")
         inner.parentFile?.mkdirs()
@@ -135,8 +135,8 @@ class KernelDownloader(private val context: Context) {
               SSL_VERIFY='-c http.sslVerify=false'
               CERT_FLAG='--check-certificate=false'
             fi
-            mkdir -p ${KbuildPaths.innerDir(branch.id)}
-            cd ${KbuildPaths.innerDir(branch.id)}
+            mkdir -p ${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}
+            cd ${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}
             find . -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
             """.trimIndent()
 

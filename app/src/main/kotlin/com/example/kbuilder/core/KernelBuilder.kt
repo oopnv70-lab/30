@@ -28,7 +28,7 @@ class KernelBuilder(private val context: Context) {
     private var process: Process? = null
 
     fun sourceDir(branch: KernelBranch): File =
-        File(KbuildPaths.hostDir(branch.id))
+        File(KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, branch.id))
 
     enum class SourceProbe { READY, MISSING, PROBE_FAILED }
 
@@ -39,7 +39,7 @@ class KernelBuilder(private val context: Context) {
     fun probeSource(branch: KernelBranch): SourceProbe = try {
         val process = ProcessBuilder(
             "su", "-c",
-            "test -f '${KbuildPaths.hostDir(branch.id)}/Makefile'",
+            "test -f '${KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, branch.id)}/Makefile'",
         ).start()
         if (!process.waitFor(10, TimeUnit.SECONDS)) {
             process.destroyForcibly()
@@ -56,7 +56,7 @@ class KernelBuilder(private val context: Context) {
     /** 一条 root 命令批量探测全部分支，返回源码已就绪的分支 id 集合。 */
     fun readyBranches(): Set<String> {
         val checks = KernelBranch.entries.joinToString(" ") { branch ->
-            "test -f '${KbuildPaths.hostDir(branch.id)}/Makefile' && echo '${branch.id}';"
+            "test -f '${KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, branch.id)}/Makefile' && echo '${branch.id}';"
         }
         return runCatching {
             val process = ProcessBuilder("su", "-c", checks)
@@ -92,7 +92,7 @@ class KernelBuilder(private val context: Context) {
             #!/bin/sh
             set -e
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-            cd ${KbuildPaths.innerDir(branch.id)}
+            cd ${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}
             ls arch/arm64/configs/*_defconfig 2>/dev/null || true
         """.trimIndent()
 
@@ -147,7 +147,7 @@ class KernelBuilder(private val context: Context) {
             export TERM=dumb
             mkdir -p /etc
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\n' > /etc/resolv.conf
-            cd ${KbuildPaths.innerDir(branch.id)}
+            cd ${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}
             mkdir -p out
             echo "==> 配置 ${options.defconfig}"
             make O=out ARCH=arm64 $llvm ${options.defconfig}
@@ -192,8 +192,8 @@ class KernelBuilder(private val context: Context) {
     }
 
     private fun outerScript(rootfs: File, branch: KernelBranch): String {
-        val hostDir = KbuildPaths.hostDir(branch.id)
-        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(branch.id)}"
+        val hostDir = KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, branch.id)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}"
         return """
             #!/bin/sh
             ROOTFS='${rootfs.absolutePath}'
