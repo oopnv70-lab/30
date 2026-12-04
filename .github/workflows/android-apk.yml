@@ -59,6 +59,7 @@ jobs:
         run: |
           if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "RELEASE_STORE_TYPE=PKCS12" >> "$GITHUB_ENV"
             echo "RELEASE_STORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
             echo "RELEASE_KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> "$GITHUB_ENV"
             echo "RELEASE_KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
@@ -66,6 +67,7 @@ jobs:
             PASS=$(openssl rand -base64 24)
             # 临时密码也要遮蔽，否则会明文出现在构建日志里
             echo "::add-mask::$PASS"
+            echo "RELEASE_STORE_TYPE=JKS" >> "$GITHUB_ENV"
             keytool -genkeypair -v -keystore "$RUNNER_TEMP/release.jks" -alias release \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass "$PASS" -keypass "$PASS" \

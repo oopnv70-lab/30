@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
+import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -115,6 +116,7 @@ class ContainerInstaller(private val context: Context) {
 
         val compressed = when {
             archive.name.endsWith(".tar.xz") -> XZCompressorInputStream(archive.inputStream().buffered())
+            archive.name.endsWith(".tar.zst") -> ZstdCompressorInputStream(archive.inputStream().buffered())
             archive.name.endsWith(".tar.gz") || archive.name.endsWith(".tgz") ->
                 GzipCompressorInputStream(archive.inputStream().buffered())
             else -> archive.inputStream().buffered()

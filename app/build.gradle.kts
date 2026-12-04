@@ -29,6 +29,8 @@ android {
         if (keystorePath != null) {
             create("release") {
                 storeFile = file(keystorePath)
+                // 固定签名用 PKCS12，随机生成用 JKS；由 workflow 通过环境变量指定
+                storeType = System.getenv("RELEASE_STORE_TYPE") ?: "JKS"
                 storePassword = System.getenv("RELEASE_STORE_PASSWORD")
                 keyAlias = System.getenv("RELEASE_KEY_ALIAS")
                 keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
@@ -86,6 +88,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.commons.compress)
     implementation(libs.xz)
+    implementation(libs.zstd.jni)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.shizuku.api)
