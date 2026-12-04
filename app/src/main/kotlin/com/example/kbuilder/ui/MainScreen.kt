@@ -274,6 +274,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onSelectTarget = viewModel::selectBuildTarget,
                     onSelectJobs = viewModel::setBuildJobs,
                     onToggleLto = viewModel::setDisableLto,
+                    onToggleSukisu = viewModel::setIntegrateSukisu,
                     onStartBuild = viewModel::startBuild,
                     onCancelBuild = viewModel::cancelBuild,
                     onPackAnyKernel3 = viewModel::packAnyKernel3,

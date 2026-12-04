@@ -63,7 +63,7 @@ fun DownloadPage(
     onDownload: () -> Unit,
     onTestMirrors: () -> Unit,
     onCancelDownload: () -> Unit,
-    onDownloadCustom: (String, String, String) -> Unit,
+    onDownloadCustom: (String, String, String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -72,6 +72,7 @@ fun DownloadPage(
     var customName by remember { mutableStateOf("") }
     var customUrl by remember { mutableStateOf("") }
     var customBranch by remember { mutableStateOf("") }
+    var customType by remember { mutableStateOf("git") }
 
     Column(
         modifier = modifier
@@ -296,25 +297,46 @@ fun DownloadPage(
                         label = { Text(stringResource(R.string.custom_source_name)) },
                         singleLine = true,
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = customType == "git",
+                            onClick = { customType = "git" },
+                        )
+                        Text(
+                            text = stringResource(R.string.source_type_git),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        RadioButton(
+                            selected = customType == "archive",
+                            onClick = { customType = "archive" },
+                        )
+                        Text(
+                            text = stringResource(R.string.source_type_archive),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     OutlinedTextField(
                         value = customUrl,
                         onValueChange = { customUrl = it },
                         label = { Text(stringResource(R.string.custom_source_url)) },
                         singleLine = true,
                     )
-                    OutlinedTextField(
-                        value = customBranch,
-                        onValueChange = { customBranch = it },
-                        label = { Text(stringResource(R.string.custom_source_branch)) },
-                        singleLine = true,
-                    )
+                    if (customType == "git") {
+                        OutlinedTextField(
+                            value = customBranch,
+                            onValueChange = { customBranch = it },
+                            label = { Text(stringResource(R.string.custom_source_branch)) },
+                            singleLine = true,
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
                     enabled = customUrl.startsWith("http"),
                     onClick = {
-                        onDownloadCustom(customName, customUrl, customBranch)
+                        onDownloadCustom(customName, customUrl, customBranch, customType)
                         showCustomDialog = false
                     },
                 ) {

@@ -244,6 +244,32 @@ class KernelDownloader(private val context: Context) {
         val preamble = innerPreamble(
             KbuildPaths.innerDir(KbuildPaths.SOURCE_CUSTOM, source.name),
         )
+        if (source.type == "archive") {
+            val tarArg = when {
+                source.url.contains(".tar.gz") || source.url.contains(".tgz") -> "-xzf"
+                source.url.contains(".tar.xz") -> "-xJf"
+                source.url.contains(".tar.zst") -> "--zstd -xf"
+                else -> "-xf"
+            }
+            return preamble + "\n" + """
+                |# 动态直链：跟随重定向下载压缩包（-L），解压后校验 Makefile
+                |ARCHIVE=source.tar.part
+                |curl -fL --retry 3 --retry-delay 5 --connect-timeout 15 \
+                |  --speed-limit 1024 --speed-time 60 -C - -o "${'$'}ARCHIVE" "${source.url}"
+                |tar $tarArg "${'$'}ARCHIVE" -C .
+                |rm -f "${'$'}ARCHIVE"
+                |# 有的包套了一层目录，Makefile 不在根就上移一层
+                |if [ ! -f ./Makefile ]; then
+                |  d=${'$'}(find . -maxdepth 3 -name Makefile | head -n1 | xargs -r dirname)
+                |  if [ -n "${'$'}d" ] && [ "${'$'}d" != "." ]; then
+                |    for f in "${'$'}d"/* "${'$'}d"/.[!.]*; do [ -e "${'$'}f" ] && mv "${'$'}f" .; done
+                |    rm -rf "${'$'}d"
+                |  fi
+                |fi
+                |test -f ./Makefile || { echo "解压完成但未找到 Makefile"; exit 1; }
+                |echo "ARCHIVE_READY"
+            """.trimMargin()
+        }
         val branch = source.branch.trim()
         val branchArg = if (branch.isNotEmpty()) "-b \"$branch\"" else ""
         return preamble + "\n" + """

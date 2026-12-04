@@ -83,6 +83,7 @@ data class HomeUiState(
     val buildTarget: BuildTarget = BuildTarget.IMAGE,
     val buildJobs: Int = 4,
     val disableLto: Boolean = true,
+    val integrateSukisu: Boolean = false,
     val building: Boolean = false,
     val buildLog: String = "",
     val buildArtifact: String? = null,
@@ -407,7 +408,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun downloadCustomSource(name: String, url: String, branch: String) {
+    fun downloadCustomSource(name: String, url: String, branch: String, type: String) {
         val current = _state.value
         if (current.downloading) return
         if (current.containerState != ContainerState.READY) {
@@ -431,7 +432,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val source = CustomSource(safeName, trimmedUrl, branch.trim())
+        val source = CustomSource(safeName, trimmedUrl, branch.trim(), type)
         viewModelScope.launch(Dispatchers.IO) {
             CustomSource.save(getApplication(), source)
             _state.update { it.copy(downloading = true, downloadLog = "") }
@@ -560,6 +561,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(disableLto = enabled) }
     }
 
+    fun setIntegrateSukisu(enabled: Boolean) {
+        _state.update { it.copy(integrateSukisu = enabled) }
+    }
+
     fun startBuild() {
         val current = _state.value
         if (current.building) return
@@ -607,6 +612,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     target = current.buildTarget,
                     jobs = current.buildJobs,
                     disableLto = current.disableLto,
+                    integrateSukisu = current.integrateSukisu,
                 ),
             ) { line ->
                 _state.update {

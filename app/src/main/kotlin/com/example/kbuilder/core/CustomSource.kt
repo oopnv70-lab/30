@@ -8,6 +8,8 @@ data class CustomSource(
     val name: String,
     val url: String,
     val branch: String,
+    /** git：仓库 clone；archive：压缩包直链（动态重定向）。 */
+    val type: String = "git",
 ) {
     fun toTarget(): CompileTarget =
         CompileTarget("custom:$name", name, KbuildPaths.SOURCE_CUSTOM, name, true, null)
@@ -23,7 +25,12 @@ data class CustomSource(
                 if (parts.size < 2 || parts[0].isBlank()) {
                     null
                 } else {
-                    CustomSource(parts[0].trim(), parts[1].trim(), parts.getOrElse(2) { "" }.trim())
+                    CustomSource(
+                        parts[0].trim(),
+                        parts[1].trim(),
+                        parts.getOrElse(2) { "" }.trim(),
+                        parts.getOrElse(3) { "git" }.trim().ifBlank { "git" },
+                    )
                 }
             }
         }
@@ -32,7 +39,7 @@ data class CustomSource(
             val all = load(context).filter { it.name != source.name } + source
             val file = File(context.filesDir, FILE)
             file.parentFile?.mkdirs()
-            file.writeText(all.joinToString("\n") { "${it.name}|${it.url}|${it.branch}" })
+            file.writeText(all.joinToString("\n") { "${it.name}|${it.url}|${it.branch}|${it.type}" })
         }
     }
 }

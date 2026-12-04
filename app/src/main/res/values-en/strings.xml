@@ -76,6 +76,8 @@
     <string name="no_ready_source">No downloaded source yet; get it on the Download page first</string>
     <string name="disable_lto">Disable LTO (saves memory)</string>
     <string name="disable_lto_hint">GKI defaults to full LTO, which often exhausts phone RAM; disabling it lets the build finish, but the result differs from official GKI binaries</string>
+    <string name="integrate_sukisu">Integrate SukiSU (KernelSU)</string>
+    <string name="integrate_sukisu_hint">Clones SukiSU Nova and enables CONFIG_KSU before building; the kernel ships with root management</string>
     <string name="scan_defconfig">Scan defconfig</string>
     <string name="build_target">Target</string>
     <string name="build_jobs">Parallel jobs</string>
@@ -127,6 +129,8 @@
     <string name="custom_source_url">Git repository URL</string>
     <string name="custom_source_branch">Branch (default if empty)</string>
     <string name="custom_source_hint">Any git repository (vendor kernels, branches, etc.); built with LLVM toolchain</string>
+    <string name="source_type_git">Git repository</string>
+    <string name="source_type_archive">Direct archive link</string>
     <string name="downloading">Downloading…</string>
     <string name="kernel_ready">Source ready</string>
     <string name="mode_standard">Standard (git clone)</string>

@@ -76,6 +76,8 @@
     <string name="no_ready_source">还没有已下载的源码，请先在下载页获取</string>
     <string name="disable_lto">禁用 LTO（省内存）</string>
     <string name="disable_lto_hint">GKI 默认 Full LTO，手机内存易不足；禁用后能编完，但产物与官方 GKI 不完全一致</string>
+    <string name="integrate_sukisu">集成 SukiSU（KernelSU）</string>
+    <string name="integrate_sukisu_hint">编译前克隆 SukiSU Nova 并启用 CONFIG_KSU，产物内核自带 root 管理</string>
     <string name="scan_defconfig">扫描 defconfig</string>
     <string name="build_target">编译目标</string>
     <string name="build_jobs">并行任务</string>
@@ -127,6 +129,8 @@
     <string name="custom_source_url">Git 仓库地址</string>
     <string name="custom_source_branch">分支（留空用默认分支）</string>
     <string name="custom_source_hint">支持任意 git 仓库（厂商内核、内核分支等），按 LLVM 工具链编译</string>
+    <string name="source_type_git">Git 仓库</string>
+    <string name="source_type_archive">直链压缩包</string>
     <string name="downloading">下载中…</string>
     <string name="kernel_ready">源码已就绪</string>
     <string name="mode_standard">标准模式（git clone）</string>

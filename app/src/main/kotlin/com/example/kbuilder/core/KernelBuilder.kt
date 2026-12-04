@@ -21,6 +21,7 @@ class KernelBuilder(private val context: Context) {
         val target: BuildTarget,
         val jobs: Int,
         val disableLto: Boolean,
+        val integrateSukisu: Boolean,
     )
 
     data class Outcome(val output: String, val artifact: File)
@@ -133,6 +134,22 @@ class KernelBuilder(private val context: Context) {
     private fun buildScript(target: CompileTarget, options: Options): String {
         val llvm = if (target.usesLlvm) "LLVM=1 LLVM_IAS=1" else ""
         val toolchain = target.toolchainId?.let { "/root/toolchains/$it" }.orEmpty()
+        val sukisuBlock = if (options.integrateSukisu) {
+            """
+            |# 集成 SukiSU Nova（KernelSU 分支）：链接到 drivers/kernelsu 并启用 CONFIG_KSU
+            |if [ ! -d drivers/kernelsu ]; then
+            |  echo "==> 集成 SukiSU"
+            |  git clone --depth=1 https://github.com/SukiSU-Nova/SukiSU-Nova.git KernelSU
+            |  ln -sfn ../KernelSU/kernel drivers/kernelsu
+            |  grep -q kernelsu drivers/Makefile || echo "obj-${'$'}(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
+            |  grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
+            |fi
+            |./scripts/config --file out/.config -e KSU
+            |make O=out ARCH=arm64 $llvm olddefconfig
+            """.trimMargin()
+        } else {
+            ""
+        }
         val ltoBlock = if (options.disableLto) {
             """
             |# Full LTO 在手机内存上极易 OOM；禁用后可编完，但产物与官方 GKI 二进制不完全一致
@@ -163,6 +180,7 @@ class KernelBuilder(private val context: Context) {
             mkdir -p out
             echo "==> 配置 ${options.defconfig}"
             make O=out ARCH=arm64 $llvm ${options.defconfig}
+            $sukisuBlock
             $ltoBlock
             echo "==> 编译 ${options.target.fileName}（-j${options.jobs}）"
             make O=out ARCH=arm64 $llvm -j${options.jobs} ${options.target.fileName}

@@ -48,6 +48,7 @@ fun CompilePage(
     onSelectTarget: (BuildTarget) -> Unit,
     onSelectJobs: (Int) -> Unit,
     onToggleLto: (Boolean) -> Unit,
+    onToggleSukisu: (Boolean) -> Unit,
     onStartBuild: () -> Unit,
     onCancelBuild: () -> Unit,
     onPackAnyKernel3: () -> Unit,
@@ -227,6 +228,27 @@ fun CompilePage(
                         )
                         Text(
                             text = stringResource(R.string.disable_lto_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(
+                        checked = state.integrateSukisu,
+                        onCheckedChange = onToggleSukisu,
+                        enabled = !state.building,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.integrate_sukisu),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = stringResource(R.string.integrate_sukisu_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
