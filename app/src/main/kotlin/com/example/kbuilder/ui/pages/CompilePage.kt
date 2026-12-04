@@ -18,12 +18,18 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -38,6 +44,7 @@ import com.example.kbuilder.core.CompileTarget
 import com.example.kbuilder.core.ContainerState
 import com.example.kbuilder.core.KernelBranch
 import com.example.kbuilder.ui.HomeUiState
+import kotlinx.coroutines.delay
 
 @Composable
 fun CompilePage(
@@ -56,6 +63,13 @@ fun CompilePage(
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(state.building) {
+        while (state.building) {
+            now = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
     val available = state.targets.filter { it.id in state.readyTargets }
 
     Column(
@@ -273,6 +287,32 @@ fun CompilePage(
             }
         }
 
+        if (state.building || state.buildElapsedMs > 0) {
+            val elapsed = if (state.building && state.buildStartedAt > 0) {
+                now - state.buildStartedAt
+            } else {
+                state.buildElapsedMs
+            }
+            Text(
+                text = stringResource(R.string.build_stage) + ": " + state.buildStage +
+                    " (${state.buildStageIndex}/${state.buildStageTotal}) · " +
+                    stringResource(R.string.build_elapsed) + ": " + formatElapsed(elapsed),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+            LinearProgressIndicator(
+                progress = {
+                    if (state.buildStageTotal > 0) {
+                        state.buildStageIndex.toFloat() / state.buildStageTotal
+                    } else {
+                        0f
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
         state.buildArtifact?.let { path ->
             Text(
                 text = "${stringResource(R.string.build_artifact)}: $path",
@@ -334,5 +374,17 @@ fun CompilePage(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 24.dp),
         )
+    }
+}
+
+private fun formatElapsed(ms: Long): String {
+    val totalSeconds = ms / 1000
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return when {
+        hours > 0 -> "${hours}h ${minutes}m"
+        minutes > 0 -> "${minutes}m ${seconds}s"
+        else -> "${seconds}s"
     }
 }

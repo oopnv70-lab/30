@@ -85,6 +85,11 @@ data class HomeUiState(
     val disableLto: Boolean = true,
     val integrateSukisu: Boolean = false,
     val building: Boolean = false,
+    val buildStage: String = "",
+    val buildStageIndex: Int = 0,
+    val buildStageTotal: Int = 3,
+    val buildStartedAt: Long = 0L,
+    val buildElapsedMs: Long = 0L,
     val buildLog: String = "",
     val buildArtifact: String? = null,
     val packing: Boolean = false,
@@ -580,7 +585,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             val instance = KernelBuilder(app)
-            // 不信内存状态，直接探磁盘：App 重启后 kernelDownloaded 可能丢失
             when (instance.probeSource(current.compileTarget)) {
                 KernelBuilder.SourceProbe.MISSING -> {
                     _state.update { state ->
@@ -602,7 +606,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 KernelBuilder.SourceProbe.READY -> Unit
             }
-            _state.update { it.copy(building = true, buildLog = "", buildArtifact = null) }
+            _state.update {
+                it.copy(
+                    building = true,
+                    buildLog = "",
+                    buildArtifact = null,
+                    buildStage = "配置 defconfig",
+                    buildStageIndex = 1,
+                    buildStageTotal = if (current.integrateSukisu) 4 else 3,
+                    buildStartedAt = System.currentTimeMillis(),
+                    buildElapsedMs = 0,
+                )
+            }
             kernelBuilder = instance
             val result = instance.build(
                 ContainerManager.rootfsDir(app),
@@ -615,8 +630,26 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     integrateSukisu = current.integrateSukisu,
                 ),
             ) { line ->
-                _state.update {
-                    it.copy(buildLog = (it.buildLog + "\n" + line).takeLast(20000))
+                _state.update { state ->
+                    val stageName = when {
+                        line.startsWith("==> 配置") -> "配置 defconfig"
+                        line.startsWith("==> 集成 SukiSU") -> "集成 SukiSU"
+                        line.startsWith("==> 编译") -> "编译内核"
+                        line.startsWith("BUILD_OK") -> "编译完成"
+                        else -> null
+                    }
+                    val stageNo = when (stageName) {
+                        "配置 defconfig" -> 1
+                        "集成 SukiSU" -> 2
+                        "编译内核" -> if (current.integrateSukisu) 3 else 2
+                        "编译完成" -> state.buildStageTotal
+                        else -> null
+                    }
+                    state.copy(
+                        buildLog = (state.buildLog + "\n" + line).takeLast(20000),
+                        buildStage = stageName ?: state.buildStage,
+                        buildStageIndex = stageNo ?: state.buildStageIndex,
+                    )
                 }
             }
             kernelBuilder = null
@@ -633,7 +666,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     _state.update { it.copy(buildLog = it.buildLog + "\n失败：${error.message}") }
                 },
             )
-            _state.update { it.copy(building = false) }
+            _state.update {
+                it.copy(
+                    building = false,
+                    buildElapsedMs = System.currentTimeMillis() - it.buildStartedAt,
+                )
+            }
         }
     }
 

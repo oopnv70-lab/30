@@ -82,6 +82,8 @@
     <string name="build_target">Cible</string>
     <string name="build_jobs">Tâches parallèles</string>
     <string name="building">Compilation…</string>
+    <string name="build_stage">Étape</string>
+    <string name="build_elapsed">Durée</string>
     <string name="stop_build">Arrêter la compilation</string>
     <string name="build_artifact">Artefact</string>
     <string name="pack_anykernel">Empaqueter AnyKernel3</string>

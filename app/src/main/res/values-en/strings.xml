@@ -82,6 +82,8 @@
     <string name="build_target">Target</string>
     <string name="build_jobs">Parallel jobs</string>
     <string name="building">Building…</string>
+    <string name="build_stage">Stage</string>
+    <string name="build_elapsed">Elapsed</string>
     <string name="stop_build">Stop build</string>
     <string name="build_artifact">Artifact</string>
     <string name="pack_anykernel">Pack AnyKernel3</string>

@@ -82,6 +82,8 @@
     <string name="build_target">编译目标</string>
     <string name="build_jobs">并行任务</string>
     <string name="building">编译中…</string>
+    <string name="build_stage">阶段</string>
+    <string name="build_elapsed">用时</string>
     <string name="stop_build">停止编译</string>
     <string name="build_artifact">产物</string>
     <string name="pack_anykernel">打包 AnyKernel3</string>
