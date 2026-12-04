@@ -67,6 +67,16 @@
     <string name="build_pack">Compiler et empaqueter</string>
     <string name="idle">Inactif</string>
     <string name="start_build">Lancer la compilation</string>
+    <string name="speed_test">Tester le miroir le plus rapide</string>
+    <string name="speed_testing">Test en cours…</string>
+    <string name="stop_download">Arrêter le téléchargement</string>
+    <string name="build_options">Options de compilation</string>
+    <string name="scan_defconfig">Scanner les defconfig</string>
+    <string name="build_target">Cible</string>
+    <string name="build_jobs">Tâches parallèles</string>
+    <string name="building">Compilation…</string>
+    <string name="stop_build">Arrêter la compilation</string>
+    <string name="build_artifact">Artefact</string>
 
     <string name="safety_note">Cette application ne produit et ne vérifie que le zip flashable. Elle n\'écrit jamais dans une partition.</string>
 

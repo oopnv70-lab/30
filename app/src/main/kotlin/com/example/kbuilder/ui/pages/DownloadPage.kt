@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -55,6 +56,8 @@ fun DownloadPage(
     onSelectFamily: (KernelFamily) -> Unit,
     onSelectMode: (DownloadMode) -> Unit,
     onDownload: () -> Unit,
+    onTestMirrors: () -> Unit,
+    onCancelDownload: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -143,13 +146,26 @@ fun DownloadPage(
                         )
                         Column {
                             Text(mirror.name, style = MaterialTheme.typography.bodyMedium)
+                            val speed = state.mirrorLatency[mirror.id]?.let { "$it ms" }
+                                ?: state.mirrorFailures[mirror.id]?.let { "不可用" }
                             Text(
-                                text = mirror.note,
+                                text = listOfNotNull(mirror.note, speed).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
+                }
+
+                TextButton(
+                    onClick = onTestMirrors,
+                    enabled = !state.testingMirrors && !state.downloading,
+                ) {
+                    Text(
+                        stringResource(
+                            if (state.testingMirrors) R.string.speed_testing else R.string.speed_test,
+                        ),
+                    )
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -190,12 +206,20 @@ fun DownloadPage(
                 )
 
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = onDownload, enabled = !state.downloading) {
-                    Text(
-                        stringResource(
-                            if (state.downloading) R.string.downloading else R.string.download_kernel,
-                        ),
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = onDownload, enabled = !state.downloading) {
+                        Text(
+                            stringResource(
+                                if (state.downloading) R.string.downloading else R.string.download_kernel,
+                            ),
+                        )
+                    }
+                    if (state.downloading) {
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = onCancelDownload) {
+                            Text(stringResource(R.string.stop_download))
+                        }
+                    }
                 }
 
                 if (state.downloadLog.isNotEmpty()) {

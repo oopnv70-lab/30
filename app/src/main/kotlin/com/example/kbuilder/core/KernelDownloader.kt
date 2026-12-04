@@ -7,6 +7,28 @@ enum class DownloadMode { STANDARD, FAST }
 
 class KernelDownloader(private val context: Context) {
 
+    @Volatile
+    private var process: Process? = null
+
+    /** 停止当前下载并删除已下载的源码，避免下次冲突。 */
+    fun cancel(rootfs: File, branch: KernelBranch) {
+        process?.destroyForcibly()
+        process = null
+
+        val dirName = branch.id.replace('.', '_')
+        val hostDir = "/data/local/tmp/kbuild/$dirName"
+        val bindDir = "${rootfs.absolutePath}/root/kbuild/$dirName"
+        runCatching {
+            ProcessBuilder(
+                "su", "-c",
+                "pkill -f 'chroot ${rootfs.absolutePath}' >/dev/null 2>&1 || true; " +
+                    "umount '$bindDir' >/dev/null 2>&1 || true; " +
+                    "rm -rf '$hostDir' '$bindDir'",
+            ).start().waitFor()
+        }
+        ProcessGuard.cleanStale(rootfs)
+    }
+
     fun download(
         rootfs: File,
         mirror: KernelMirror,
@@ -32,13 +54,15 @@ class KernelDownloader(private val context: Context) {
         outer.writeText(outerScript(rootfs, hostDir, bindDir))
         outer.setExecutable(true, false)
 
-        val process = ProcessBuilder("su", "-c", "sh '${outer.absolutePath}'")
+        val p = ProcessBuilder("su", "-c", "sh '${outer.absolutePath}'")
             .redirectErrorStream(true)
             .start()
-        process.inputStream.bufferedReader().useLines { lines ->
+        process = p
+        p.inputStream.bufferedReader().useLines { lines ->
             lines.forEach(onLine)
         }
-        val exit = process.waitFor()
+        val exit = p.waitFor()
+        process = null
         ProcessGuard.cleanStale(rootfs)
         check(exit == 0) { "下载脚本退出码 $exit" }
 
@@ -58,6 +82,11 @@ class KernelDownloader(private val context: Context) {
         BIND='$bindDir'
         pkill -f "chroot ${'$'}ROOTFS" >/dev/null 2>&1 || true
         umount "${'$'}BIND" >/dev/null 2>&1 || true
+        # 上次中断留下的源码会和新下载冲突，先清掉
+        if [ -d "${'$'}HOST" ] && [ -n "${'$'}(ls -A "${'$'}HOST" 2>/dev/null)" ]; then
+          echo "检测到残留源码，正在清理：${'$'}HOST"
+          rm -rf "${'$'}HOST"
+        fi
         mkdir -p "${'$'}HOST" "${'$'}(dirname "${'$'}BIND")" "${'$'}BIND" "${'$'}ROOTFS/dev" "${'$'}ROOTFS/dev/pts" "${'$'}ROOTFS/proc"
         # git 需要 /dev/urandom 才肯创建 pack 临时文件
         mount --bind /dev "${'$'}ROOTFS/dev" >/dev/null 2>&1 || true

@@ -250,9 +250,19 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onSelectFamily = viewModel::selectFamily,
                     onSelectMode = viewModel::selectDownloadMode,
                     onDownload = viewModel::downloadKernel,
+                    onTestMirrors = viewModel::testMirrors,
+                    onCancelDownload = viewModel::cancelDownload,
                 )
 
-                tab == AppTab.COMPILE -> CompilePage(state = state)
+                tab == AppTab.COMPILE -> CompilePage(
+                    state = state,
+                    onScanDefconfigs = viewModel::scanDefconfigs,
+                    onSelectDefconfig = viewModel::selectDefconfig,
+                    onSelectTarget = viewModel::selectBuildTarget,
+                    onSelectJobs = viewModel::setBuildJobs,
+                    onStartBuild = viewModel::startBuild,
+                    onCancelBuild = viewModel::cancelBuild,
+                )
 
                 else -> TasksPage()
             }

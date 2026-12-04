@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kbuilder.KbuilderApplication.Companion.KEY_LANGUAGE
 import com.example.kbuilder.KbuilderApplication.Companion.PREFS
+import com.example.kbuilder.core.BuildTarget
 import com.example.kbuilder.core.ContainerInstaller
 import com.example.kbuilder.core.ContainerManager
 import com.example.kbuilder.core.ContainerState
@@ -16,6 +17,7 @@ import com.example.kbuilder.core.DeviceProbe
 import com.example.kbuilder.core.DeviceSnapshot
 import com.example.kbuilder.core.Distro
 import com.example.kbuilder.core.Distros
+import com.example.kbuilder.core.MirrorSpeedTester
 import com.example.kbuilder.core.PermissionsHelper
 import com.example.kbuilder.core.PRootLauncher
 import com.example.kbuilder.core.ToolchainInstaller
@@ -23,6 +25,7 @@ import com.example.kbuilder.core.DownloadMode
 import com.example.kbuilder.core.KernelBranch
 import com.example.kbuilder.core.KernelFamily
 import com.example.kbuilder.core.Toolchains
+import com.example.kbuilder.core.KernelBuilder
 import com.example.kbuilder.core.KernelDownloader
 import com.example.kbuilder.core.KernelSources
 import com.example.kbuilder.core.ShizukuManager
@@ -62,12 +65,27 @@ data class HomeUiState(
     val downloading: Boolean = false,
     val downloadLog: String = "",
     val kernelDownloaded: Boolean = false,
+    val testingMirrors: Boolean = false,
+    val mirrorLatency: Map<String, Long> = emptyMap(),
+    val mirrorFailures: Map<String, String> = emptyMap(),
+    val defconfigs: List<String> = emptyList(),
+    val defconfig: String = "defconfig",
+    val buildTarget: BuildTarget = BuildTarget.IMAGE,
+    val buildJobs: Int = 4,
+    val building: Boolean = false,
+    val buildLog: String = "",
+    val buildArtifact: String? = null,
     val loading: Boolean = true,
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private var toolchainInstaller: ToolchainInstaller? = null
+    private var downloader: KernelDownloader? = null
+    private var kernelBuilder: KernelBuilder? = null
+
+    @Volatile
+    private var downloadCancelled = false
 
     companion object {
         private const val REQUIRED_STORAGE_BYTES = 20L * 1024L * 1024L * 1024L
@@ -258,13 +276,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val mode = current.downloadMode
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(downloading = true, downloadLog = "") }
+            downloadCancelled = false
             val app = getApplication<Application>()
             val rootfs = ContainerManager.rootfsDir(app)
-            val result = KernelDownloader(app).download(rootfs, mirror, branch, mode) { line ->
+            val instance = KernelDownloader(app)
+            downloader = instance
+            val result = instance.download(rootfs, mirror, branch, mode) { line ->
                 _state.update {
                     it.copy(downloadLog = (it.downloadLog + "\n" + line).takeLast(8000))
                 }
             }
+            downloader = null
             result.fold(
                 onSuccess = {
                     _state.update {
@@ -275,13 +297,153 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 },
                 onFailure = { error ->
-                    _state.update {
-                        it.copy(downloadLog = it.downloadLog + "\n失败：${error.message}")
+                    if (!downloadCancelled) {
+                        _state.update {
+                            it.copy(downloadLog = it.downloadLog + "\n失败：${error.message}")
+                        }
                     }
                 },
             )
             _state.update { it.copy(downloading = false) }
         }
+    }
+
+    fun testMirrors() {
+        val current = _state.value
+        if (current.testingMirrors || current.downloading) return
+
+        viewModelScope.launch {
+            _state.update {
+                it.copy(testingMirrors = true, mirrorLatency = emptyMap(), mirrorFailures = emptyMap())
+            }
+            val results = MirrorSpeedTester().testAll(current.toolchainBranch)
+            val fastest = results.firstOrNull { it.latencyMs != null }
+            _state.update { state ->
+                state.copy(
+                    testingMirrors = false,
+                    mirrorLatency = results.mapNotNull { r -> r.latencyMs?.let { r.mirrorId to it } }.toMap(),
+                    mirrorFailures = results.mapNotNull { r -> r.error?.let { r.mirrorId to it } }.toMap(),
+                    mirrorId = fastest?.mirrorId ?: state.mirrorId,
+                )
+            }
+        }
+    }
+
+    fun cancelDownload() {
+        if (!_state.value.downloading) return
+        downloadCancelled = true
+        val app = getApplication<Application>()
+        downloader?.cancel(ContainerManager.rootfsDir(app), _state.value.toolchainBranch)
+        _state.update {
+            it.copy(
+                downloading = false,
+                kernelDownloaded = false,
+                downloadLog = it.downloadLog + "\n已停止下载，已删除下载内容",
+            )
+        }
+    }
+
+    fun scanDefconfigs() {
+        val current = _state.value
+        if (current.building) return
+        if (current.containerState != ContainerState.READY) {
+            _state.update { it.copy(buildLog = "请先安装容器") }
+            return
+        }
+        if (current.device?.hasRoot != true) {
+            _state.update { it.copy(buildLog = "需要 root 权限才能进入容器编译") }
+            return
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            _state.update { it.copy(buildLog = "正在扫描 defconfig…") }
+            val app = getApplication<Application>()
+            val result = KernelBuilder(app)
+                .scanDefconfigs(ContainerManager.rootfsDir(app), current.toolchainBranch)
+            result.fold(
+                onSuccess = { list ->
+                    _state.update { state ->
+                        state.copy(
+                            defconfigs = list,
+                            defconfig = list.firstOrNull { it == "defconfig" }
+                                ?: list.firstOrNull()
+                                ?: state.defconfig,
+                            buildLog = if (list.isEmpty()) "未找到 defconfig" else "找到 ${list.size} 个 defconfig",
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _state.update { it.copy(buildLog = "扫描失败：${error.message}") }
+                },
+            )
+        }
+    }
+
+    fun selectDefconfig(name: String) {
+        _state.update { it.copy(defconfig = name) }
+    }
+
+    fun selectBuildTarget(target: BuildTarget) {
+        _state.update { it.copy(buildTarget = target) }
+    }
+
+    fun setBuildJobs(jobs: Int) {
+        _state.update { it.copy(buildJobs = jobs.coerceIn(1, 8)) }
+    }
+
+    fun startBuild() {
+        val current = _state.value
+        if (current.building) return
+        if (!current.kernelDownloaded) {
+            _state.update { it.copy(buildLog = "请先下载内核源码") }
+            return
+        }
+        if (current.containerState != ContainerState.READY) {
+            _state.update { it.copy(buildLog = "请先安装容器") }
+            return
+        }
+        if (current.device?.hasRoot != true) {
+            _state.update { it.copy(buildLog = "需要 root 权限才能进入容器编译") }
+            return
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            _state.update { it.copy(building = true, buildLog = "", buildArtifact = null) }
+            val app = getApplication<Application>()
+            val instance = KernelBuilder(app)
+            kernelBuilder = instance
+            val result = instance.build(
+                ContainerManager.rootfsDir(app),
+                current.toolchainBranch,
+                KernelBuilder.Options(current.defconfig, current.buildTarget, current.buildJobs),
+            ) { line ->
+                _state.update {
+                    it.copy(buildLog = (it.buildLog + "\n" + line).takeLast(20000))
+                }
+            }
+            kernelBuilder = null
+            result.fold(
+                onSuccess = { outcome ->
+                    _state.update {
+                        it.copy(
+                            buildArtifact = outcome.artifact.absolutePath,
+                            buildLog = it.buildLog + "\n产物：${outcome.artifact.absolutePath}",
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _state.update { it.copy(buildLog = it.buildLog + "\n失败：${error.message}") }
+                },
+            )
+            _state.update { it.copy(building = false) }
+        }
+    }
+
+    fun cancelBuild() {
+        if (!_state.value.building) return
+        val app = getApplication<Application>()
+        kernelBuilder?.cancel(ContainerManager.rootfsDir(app))
+        _state.update { it.copy(building = false, buildLog = it.buildLog + "\n已停止编译") }
     }
 
     fun requestBatteryOptimization(): Boolean =

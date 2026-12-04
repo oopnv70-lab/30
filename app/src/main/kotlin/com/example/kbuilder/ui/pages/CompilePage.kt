@@ -1,31 +1,55 @@
 package com.example.kbuilder.ui.pages
 
+import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.example.kbuilder.R
+import com.example.kbuilder.core.BuildTarget
 import com.example.kbuilder.core.ContainerState
 import com.example.kbuilder.ui.HomeUiState
-import com.example.kbuilder.ui.components.StepCard
 
 @Composable
 fun CompilePage(
     state: HomeUiState,
+    onScanDefconfigs: () -> Unit,
+    onSelectDefconfig: (String) -> Unit,
+    onSelectTarget: (BuildTarget) -> Unit,
+    onSelectJobs: (Int) -> Unit,
+    onStartBuild: () -> Unit,
+    onCancelBuild: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -72,12 +96,136 @@ fun CompilePage(
             }
         }
 
-        StepCard(
-            title = stringResource(R.string.build_pack),
-            status = stringResource(R.string.idle),
-            action = stringResource(R.string.start_build),
-            enabled = false,
-        )
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(R.string.build_options),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "defconfig: ${state.defconfig}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onScanDefconfigs, enabled = !state.building) {
+                        Text(stringResource(R.string.scan_defconfig))
+                    }
+                }
+
+                state.defconfigs.forEach { name ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !state.building) { onSelectDefconfig(name) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = state.defconfig == name,
+                            onClick = { onSelectDefconfig(name) },
+                            enabled = !state.building,
+                        )
+                        Text(name, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.build_target), style = MaterialTheme.typography.titleSmall)
+                BuildTarget.entries.forEach { target ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !state.building) { onSelectTarget(target) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = state.buildTarget == target,
+                            onClick = { onSelectTarget(target) },
+                            enabled = !state.building,
+                        )
+                        Text(target.fileName, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.build_jobs), style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    listOf(1, 2, 4, 8).forEach { jobs ->
+                        Row(
+                            modifier = Modifier
+                                .clickable(enabled = !state.building) { onSelectJobs(jobs) }
+                                .padding(end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = state.buildJobs == jobs,
+                                onClick = { onSelectJobs(jobs) },
+                                enabled = !state.building,
+                            )
+                            Text("$jobs", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = onStartBuild, enabled = !state.building) {
+                Text(
+                    stringResource(
+                        if (state.building) R.string.building else R.string.start_build,
+                    ),
+                )
+            }
+            if (state.building) {
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = onCancelBuild) {
+                    Text(stringResource(R.string.stop_build))
+                }
+            }
+        }
+
+        state.buildArtifact?.let { path ->
+            Text(
+                text = "${stringResource(R.string.build_artifact)}: $path",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (state.buildLog.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(state.buildLog))
+                        Toast.makeText(context, R.string.toast_copied, Toast.LENGTH_SHORT).show()
+                    },
+                ) {
+                    Text(stringResource(R.string.copy_log))
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 260.dp),
+            ) {
+                SelectionContainer {
+                    Text(
+                        text = state.buildLog,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                    )
+                }
+            }
+        }
 
         Text(
             text = stringResource(R.string.safety_note),

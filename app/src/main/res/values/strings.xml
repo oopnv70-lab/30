@@ -67,6 +67,16 @@
     <string name="build_pack">编译与打包</string>
     <string name="idle">空闲</string>
     <string name="start_build">开始构建</string>
+    <string name="speed_test">测速并选最快</string>
+    <string name="speed_testing">测速中…</string>
+    <string name="stop_download">停止下载</string>
+    <string name="build_options">编译选项</string>
+    <string name="scan_defconfig">扫描 defconfig</string>
+    <string name="build_target">编译目标</string>
+    <string name="build_jobs">并行任务</string>
+    <string name="building">编译中…</string>
+    <string name="stop_build">停止编译</string>
+    <string name="build_artifact">产物</string>
 
     <string name="safety_note">本应用只产出并校验刷机包，不会写入任何分区。</string>
 

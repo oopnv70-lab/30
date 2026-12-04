@@ -67,6 +67,16 @@
     <string name="build_pack">Build &amp; package</string>
     <string name="idle">Idle</string>
     <string name="start_build">Start build</string>
+    <string name="speed_test">Test fastest mirror</string>
+    <string name="speed_testing">Testing…</string>
+    <string name="stop_download">Stop download</string>
+    <string name="build_options">Build options</string>
+    <string name="scan_defconfig">Scan defconfig</string>
+    <string name="build_target">Target</string>
+    <string name="build_jobs">Parallel jobs</string>
+    <string name="building">Building…</string>
+    <string name="stop_build">Stop build</string>
+    <string name="build_artifact">Artifact</string>
 
     <string name="safety_note">This app only produces and verifies the flashable zip. It never writes to any partition.</string>
 
