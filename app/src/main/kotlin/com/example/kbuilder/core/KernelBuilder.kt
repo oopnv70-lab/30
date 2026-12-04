@@ -16,7 +16,12 @@ enum class BuildTarget(val fileName: String) {
  */
 class KernelBuilder(private val context: Context) {
 
-    data class Options(val defconfig: String, val target: BuildTarget, val jobs: Int)
+    data class Options(
+        val defconfig: String,
+        val target: BuildTarget,
+        val jobs: Int,
+        val disableLto: Boolean,
+    )
     data class Outcome(val output: String, val artifact: File)
 
     @Volatile
@@ -125,6 +130,15 @@ class KernelBuilder(private val context: Context) {
 
     private fun buildScript(branch: KernelBranch, options: Options): String {
         val llvm = if (branch.usesLlvm) "LLVM=1 LLVM_IAS=1" else ""
+        val ltoBlock = if (options.disableLto) {
+            """
+            |# Full LTO 在手机内存上极易 OOM；禁用后可编完，但产物与官方 GKI 二进制不完全一致
+            |./scripts/config --file out/.config -d LTO_CLANG_FULL -d LTO_CLANG_THIN -e LTO_NONE
+            |make O=out ARCH=arm64 $llvm olddefconfig
+            """.trimMargin()
+        } else {
+            ""
+        }
         return """
             #!/bin/sh
             set -e
@@ -137,6 +151,7 @@ class KernelBuilder(private val context: Context) {
             mkdir -p out
             echo "==> 配置 ${options.defconfig}"
             make O=out ARCH=arm64 $llvm ${options.defconfig}
+            $ltoBlock
             echo "==> 编译 ${options.target.fileName}（-j${options.jobs}）"
             make O=out ARCH=arm64 $llvm -j${options.jobs} ${options.target.fileName}
             echo "BUILD_OK"

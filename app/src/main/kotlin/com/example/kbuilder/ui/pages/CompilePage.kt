@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,21 +35,25 @@ import androidx.compose.ui.unit.dp
 import com.example.kbuilder.R
 import com.example.kbuilder.core.BuildTarget
 import com.example.kbuilder.core.ContainerState
+import com.example.kbuilder.core.KernelBranch
 import com.example.kbuilder.ui.HomeUiState
 
 @Composable
 fun CompilePage(
     state: HomeUiState,
+    onSelectBuildBranch: (KernelBranch) -> Unit,
     onScanDefconfigs: () -> Unit,
     onSelectDefconfig: (String) -> Unit,
     onSelectTarget: (BuildTarget) -> Unit,
     onSelectJobs: (Int) -> Unit,
+    onToggleLto: (Boolean) -> Unit,
     onStartBuild: () -> Unit,
     onCancelBuild: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val readyBranches = KernelBranch.entries.filter { it.id in state.readyBranches }
 
     Column(
         modifier = modifier
@@ -85,7 +90,7 @@ fun CompilePage(
                 )
                 Text(
                     text = "${stringResource(R.string.source)}: " +
-                        if (state.kernelDownloaded) {
+                        if (state.buildBranch.id in state.readyBranches) {
                             stringResource(R.string.kernel_ready)
                         } else {
                             stringResource(R.string.not_selected)
@@ -93,6 +98,40 @@ fun CompilePage(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(R.string.build_branch),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(4.dp))
+                if (readyBranches.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.no_ready_source),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    readyBranches.forEach { branch ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !state.building) { onSelectBuildBranch(branch) }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = state.buildBranch == branch,
+                                onClick = { onSelectBuildBranch(branch) },
+                                enabled = !state.building,
+                            )
+                            Text(branch.label, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
             }
         }
 
@@ -168,6 +207,27 @@ fun CompilePage(
                             )
                             Text("$jobs", style = MaterialTheme.typography.bodyMedium)
                         }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(
+                        checked = state.disableLto,
+                        onCheckedChange = onToggleLto,
+                        enabled = !state.building,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.disable_lto),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = stringResource(R.string.disable_lto_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

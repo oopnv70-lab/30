@@ -69,6 +69,10 @@
     <string name="speed_testing">测速中…</string>
     <string name="stop_download">停止下载</string>
     <string name="build_options">编译选项</string>
+    <string name="build_branch">编译分支</string>
+    <string name="no_ready_source">还没有已下载的源码，请先在下载页获取</string>
+    <string name="disable_lto">禁用 LTO（省内存）</string>
+    <string name="disable_lto_hint">GKI 默认 Full LTO，手机内存易不足；禁用后能编完，但产物与官方 GKI 不完全一致</string>
     <string name="scan_defconfig">扫描 defconfig</string>
     <string name="build_target">编译目标</string>
     <string name="build_jobs">并行任务</string>

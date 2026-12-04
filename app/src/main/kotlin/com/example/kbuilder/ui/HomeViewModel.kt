@@ -70,9 +70,11 @@ data class HomeUiState(
     val mirrorLatency: Map<String, Long> = emptyMap(),
     val mirrorFailures: Map<String, String> = emptyMap(),
     val defconfigs: List<String> = emptyList(),
+    val buildBranch: KernelBranch = KernelBranch.K6_6,
     val defconfig: String = "defconfig",
     val buildTarget: BuildTarget = BuildTarget.IMAGE,
     val buildJobs: Int = 4,
+    val disableLto: Boolean = true,
     val building: Boolean = false,
     val buildLog: String = "",
     val buildArtifact: String? = null,
@@ -365,6 +367,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun selectBuildBranch(branch: KernelBranch) {
+        _state.update {
+            it.copy(
+                buildBranch = branch,
+                // defconfig 是每个分支自己的，切分支必须重新扫描
+                defconfigs = emptyList(),
+                defconfig = "defconfig",
+                buildLog = "已切换到 ${branch.label}，请扫描 defconfig",
+            )
+        }
+    }
+
     fun scanDefconfigs() {
         val current = _state.value
         if (current.building) return
@@ -380,10 +394,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             val builder = KernelBuilder(app)
-            when (builder.probeSource(current.toolchainBranch)) {
+            when (builder.probeSource(current.buildBranch)) {
                 KernelBuilder.SourceProbe.MISSING -> {
                     _state.update {
-                        it.copy(buildLog = "未找到 ${current.toolchainBranch.label} 的源码，请先在下载页获取")
+                        it.copy(buildLog = "未找到 ${current.buildBranch.label} 的源码，请先在下载页获取")
                     }
                     return@launch
                 }
@@ -399,7 +413,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }
             _state.update { it.copy(buildLog = "正在扫描 defconfig…") }
             val result = builder
-                .scanDefconfigs(ContainerManager.rootfsDir(app), current.toolchainBranch)
+                .scanDefconfigs(ContainerManager.rootfsDir(app), current.buildBranch)
             result.fold(
                 onSuccess = { list ->
                     _state.update { state ->
@@ -436,6 +450,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(buildJobs = jobs.coerceIn(1, 8)) }
     }
 
+    fun setDisableLto(enabled: Boolean) {
+        _state.update { it.copy(disableLto = enabled) }
+    }
+
     fun startBuild() {
         val current = _state.value
         if (current.building) return
@@ -452,13 +470,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val app = getApplication<Application>()
             val instance = KernelBuilder(app)
             // 不信内存状态，直接探磁盘：App 重启后 kernelDownloaded 可能丢失
-            when (instance.probeSource(current.toolchainBranch)) {
+            when (instance.probeSource(current.buildBranch)) {
                 KernelBuilder.SourceProbe.MISSING -> {
                     _state.update { state ->
                         state.copy(
                             kernelDownloaded = false,
-                            readyBranches = state.readyBranches - current.toolchainBranch.id,
-                            buildLog = "未找到 ${current.toolchainBranch.label} 的源码，请先在下载页获取",
+                            readyBranches = state.readyBranches - current.buildBranch.id,
+                            buildLog = "未找到 ${current.buildBranch.label} 的源码，请先在下载页获取",
                         )
                     }
                     return@launch
@@ -477,8 +495,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             kernelBuilder = instance
             val result = instance.build(
                 ContainerManager.rootfsDir(app),
-                current.toolchainBranch,
-                KernelBuilder.Options(current.defconfig, current.buildTarget, current.buildJobs),
+                current.buildBranch,
+                KernelBuilder.Options(
+                    defconfig = current.defconfig,
+                    target = current.buildTarget,
+                    jobs = current.buildJobs,
+                    disableLto = current.disableLto,
+                ),
             ) { line ->
                 _state.update {
                     it.copy(buildLog = (it.buildLog + "\n" + line).takeLast(20000))

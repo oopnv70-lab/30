@@ -69,6 +69,10 @@
     <string name="speed_testing">Test en cours…</string>
     <string name="stop_download">Arrêter le téléchargement</string>
     <string name="build_options">Options de compilation</string>
+    <string name="build_branch">Branche de compilation</string>
+    <string name="no_ready_source">Aucune source téléchargée ; récupérez-la d\'abord dans Téléchargements</string>
+    <string name="disable_lto">Désactiver le LTO (économie mémoire)</string>
+    <string name="disable_lto_hint">Le GKI active le LTO complet par défaut, souvent trop gourmand en mémoire ; le désactiver permet de compiler, mais le résultat diffère du GKI officiel</string>
     <string name="scan_defconfig">Scanner les defconfig</string>
     <string name="build_target">Cible</string>
     <string name="build_jobs">Tâches parallèles</string>

@@ -256,10 +256,12 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
 
                 tab == AppTab.COMPILE -> CompilePage(
                     state = state,
+                    onSelectBuildBranch = viewModel::selectBuildBranch,
                     onScanDefconfigs = viewModel::scanDefconfigs,
                     onSelectDefconfig = viewModel::selectDefconfig,
                     onSelectTarget = viewModel::selectBuildTarget,
                     onSelectJobs = viewModel::setBuildJobs,
+                    onToggleLto = viewModel::setDisableLto,
                     onStartBuild = viewModel::startBuild,
                     onCancelBuild = viewModel::cancelBuild,
                 )
