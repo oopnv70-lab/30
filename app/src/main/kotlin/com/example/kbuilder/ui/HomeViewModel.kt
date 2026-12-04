@@ -403,12 +403,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             result.fold(
                 onSuccess = { list ->
                     _state.update { state ->
+                        val chosen = list.firstOrNull { it == "gki_defconfig" }
+                            ?: list.firstOrNull()
+                            ?: state.defconfig
                         state.copy(
                             defconfigs = list,
-                            defconfig = list.firstOrNull { it == "defconfig" }
-                                ?: list.firstOrNull()
-                                ?: state.defconfig,
-                            buildLog = if (list.isEmpty()) "未找到 defconfig" else "找到 ${list.size} 个 defconfig",
+                            defconfig = chosen,
+                            buildLog = if (list.isEmpty()) {
+                                "未找到 defconfig"
+                            } else {
+                                "找到 ${list.size} 个配置，已选中 $chosen；GKI 分支请勿用上游 defconfig（极简，无法启动 Android）"
+                            },
                         )
                     }
                 },

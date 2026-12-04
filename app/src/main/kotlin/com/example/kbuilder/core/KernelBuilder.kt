@@ -94,7 +94,10 @@ class KernelBuilder(private val context: Context) {
         val (_, lines) = execute(rootfs, branch, script) {}
         lines.mapNotNull { line ->
             line.trim().substringAfterLast('/').takeIf { it.endsWith("_defconfig") }
-        }.distinct().sorted()
+        }.distinct()
+            .sorted()
+            // 上游 defconfig 是极简配置（无法启动 Android），GKI 分支必须优先展示官方配置
+            .sortedBy { it != "gki_defconfig" }
     }
 
     fun build(
