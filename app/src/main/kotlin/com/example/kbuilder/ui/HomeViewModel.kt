@@ -802,7 +802,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         _state.update { state ->
                             state.copy(buildLog = (state.buildLog + "\n" + line).takeLast(20000))
                         }
-                    }.getOrThrow()
+                    }.getOrThrow().zip
                 }
             }
             packed.fold(
