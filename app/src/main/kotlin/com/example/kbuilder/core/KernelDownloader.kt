@@ -245,19 +245,26 @@ class KernelDownloader(private val context: Context) {
             KbuildPaths.innerDir(source.group, source.name),
         )
         if (source.type == "archive") {
-            val tarArg = when {
-                source.url.contains(".tar.gz") || source.url.contains(".tgz") -> "-xzf"
-                source.url.contains(".tar.xz") -> "-xJf"
-                source.url.contains(".tar.zst") -> "--zstd -xf"
-                else -> "-xf"
-            }
             return preamble + "\n" + """
-                |# 动态直链：跟随重定向下载压缩包（-L），解压后校验 Makefile
-                |ARCHIVE=source.tar.part
+                |# 动态直链：跟随重定向下载（-L），按文件头 magic 识别真实格式后解压
+                |ARCHIVE=source.part
                 |curl -fL --retry 3 --retry-delay 5 --connect-timeout 15 \
                 |  --speed-limit 1024 --speed-time 60 -C - -o "${'$'}ARCHIVE" "${source.url}" \
                 |  -w "重定向后地址：%{url_effective}（HTTP %{http_code}）\n"
-                |tar $tarArg "${'$'}ARCHIVE" -C .
+                |MAGIC=${'$'}(head -c 4 "${'$'}ARCHIVE" | od -An -tx1 | tr -d ' \n')
+                |echo "文件头：${'$'}MAGIC"
+                |case "${'$'}MAGIC" in
+                |  504b0304*)
+                |    if command -v unzip >/dev/null 2>&1; then
+                |      unzip -o -q "${'$'}ARCHIVE" -d .
+                |    else
+                |      busybox unzip -o -q "${'$'}ARCHIVE" -d .
+                |    fi ;;
+                |  1f8b*) tar -xzf "${'$'}ARCHIVE" -C . ;;
+                |  fd377a58*) tar -xJf "${'$'}ARCHIVE" -C . ;;
+                |  28b52ffd*) tar --zstd -xf "${'$'}ARCHIVE" -C . ;;
+                |  *) tar -xf "${'$'}ARCHIVE" -C . ;;
+                |esac
                 |rm -f "${'$'}ARCHIVE"
                 |# 有的包套了一层目录，Makefile 不在根就上移一层
                 |if [ ! -f ./Makefile ]; then
