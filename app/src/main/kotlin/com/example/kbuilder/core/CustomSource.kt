@@ -1,0 +1,38 @@
+package com.example.kbuilder.core
+
+import android.content.Context
+import java.io.File
+
+/** 用户手动添加的内核源码（任意 git 仓库，如厂商内核）。 */
+data class CustomSource(
+    val name: String,
+    val url: String,
+    val branch: String,
+) {
+    fun toTarget(): CompileTarget =
+        CompileTarget("custom:$name", name, KbuildPaths.SOURCE_CUSTOM, name, true, null)
+
+    companion object {
+        private const val FILE = "custom-sources.txt"
+
+        fun load(context: Context): List<CustomSource> {
+            val file = File(context.filesDir, FILE)
+            if (!file.exists()) return emptyList()
+            return file.readLines().mapNotNull { line ->
+                val parts = line.split('|')
+                if (parts.size < 2 || parts[0].isBlank()) {
+                    null
+                } else {
+                    CustomSource(parts[0].trim(), parts[1].trim(), parts.getOrElse(2) { "" }.trim())
+                }
+            }
+        }
+
+        fun save(context: Context, source: CustomSource) {
+            val all = load(context).filter { it.name != source.name } + source
+            val file = File(context.filesDir, FILE)
+            file.parentFile?.mkdirs()
+            file.writeText(all.joinToString("\n") { "${it.name}|${it.url}|${it.branch}" })
+        }
+    }
+}

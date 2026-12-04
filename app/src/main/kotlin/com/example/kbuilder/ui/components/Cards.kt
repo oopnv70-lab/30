@@ -110,12 +110,12 @@ fun EnvironmentCard(
                     ShizukuStatus.NOT_GRANTED -> stringResource(R.string.shizuku_not_granted)
                     ShizukuStatus.GRANTED -> stringResource(R.string.shizuku_granted)
                 },
-                action = if (shizukuStatus == ShizukuStatus.NOT_GRANTED) {
-                    stringResource(R.string.shizuku_grant)
-                } else {
-                    ""
+                action = when (shizukuStatus) {
+                    ShizukuStatus.NOT_GRANTED -> stringResource(R.string.shizuku_grant)
+                    ShizukuStatus.NOT_RUNNING -> stringResource(R.string.shizuku_check)
+                    ShizukuStatus.GRANTED -> ""
                 },
-                enabled = shizukuStatus == ShizukuStatus.NOT_GRANTED,
+                enabled = shizukuStatus != ShizukuStatus.GRANTED,
                 onClick = onGrantShizuku,
             )
         }

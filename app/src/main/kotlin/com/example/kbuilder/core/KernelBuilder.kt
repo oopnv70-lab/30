@@ -12,7 +12,7 @@ enum class BuildTarget(val fileName: String) {
 
 /**
  * 在容器里 native 编译内核（宿主与目标同为 arm64，不需要交叉工具链）。
- * 4.x 用发行版 gcc，5.x/6.x 用 LLVM=1。
+ * 编译目标可以是 AOSP 预置分支，也可以是用户添加的自定义 git 源码。
  */
 class KernelBuilder(private val context: Context) {
 
@@ -22,24 +22,38 @@ class KernelBuilder(private val context: Context) {
         val jobs: Int,
         val disableLto: Boolean,
     )
+
     data class Outcome(val output: String, val artifact: File)
+
+    enum class SourceProbe { READY, MISSING, PROBE_FAILED }
 
     @Volatile
     private var process: Process? = null
 
-    fun sourceDir(branch: KernelBranch): File =
-        File(KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, branch.id))
+    fun sourceDir(target: CompileTarget): File =
+        File(KbuildPaths.hostDir(target.source, target.dir))
 
-    enum class SourceProbe { READY, MISSING, PROBE_FAILED }
+    fun cancel(rootfs: File) {
+        process?.destroyForcibly()
+        process = null
+        runCatching {
+            ProcessBuilder(
+                "su", "-c",
+                "pkill -f 'make O=out' >/dev/null 2>&1 || true; " +
+                    "pkill -f 'chroot ${rootfs.absolutePath}' >/dev/null 2>&1 || true",
+            ).start().waitFor()
+        }
+        ProcessGuard.cleanStale(rootfs)
+    }
 
     /**
      * 源码就绪判定：根目录有 Makefile。App 进程无权读 /data/local/tmp，必须走 root。
      * 授权弹窗没点完会超时——按探测失败算，不能把存在的源码误判成不存在。
      */
-    fun probeSource(branch: KernelBranch): SourceProbe = try {
+    fun probeSource(target: CompileTarget): SourceProbe = try {
         val process = ProcessBuilder(
             "su", "-c",
-            "test -f '${KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, branch.id)}/Makefile'",
+            "test -f '${KbuildPaths.hostDir(target.source, target.dir)}/Makefile'",
         ).start()
         if (!process.waitFor(10, TimeUnit.SECONDS)) {
             process.destroyForcibly()
@@ -53,10 +67,11 @@ class KernelBuilder(private val context: Context) {
         SourceProbe.PROBE_FAILED
     }
 
-    /** 一条 root 命令批量探测全部分支，返回源码已就绪的分支 id 集合。 */
-    fun readyBranches(): Set<String> {
-        val checks = KernelBranch.entries.joinToString(" ") { branch ->
-            "test -f '${KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, branch.id)}/Makefile' && echo '${branch.id}';"
+    /** 一条 root 命令批量探测全部目标，返回源码已就绪的目标 id 集合。 */
+    fun readyTargets(targets: List<CompileTarget>): Set<String> {
+        if (targets.isEmpty()) return emptySet()
+        val checks = targets.joinToString(" ") { target ->
+            "test -f '${KbuildPaths.hostDir(target.source, target.dir)}/Makefile' && echo '${target.id}';"
         }
         return runCatching {
             val process = ProcessBuilder("su", "-c", checks)
@@ -74,29 +89,16 @@ class KernelBuilder(private val context: Context) {
         }.getOrDefault(emptySet())
     }
 
-    fun cancel(rootfs: File) {
-        process?.destroyForcibly()
-        process = null
-        runCatching {
-            ProcessBuilder(
-                "su", "-c",
-                "pkill -f 'make O=out' >/dev/null 2>&1 || true; " +
-                    "pkill -f 'chroot ${rootfs.absolutePath}' >/dev/null 2>&1 || true",
-            ).start().waitFor()
-        }
-        ProcessGuard.cleanStale(rootfs)
-    }
-
-    fun scanDefconfigs(rootfs: File, branch: KernelBranch): Result<List<String>> = runCatching {
+    fun scanDefconfigs(rootfs: File, target: CompileTarget): Result<List<String>> = runCatching {
         val script = """
             #!/bin/sh
             set -e
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-            cd ${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}
+            cd ${KbuildPaths.innerDir(target.source, target.dir)}
             ls arch/arm64/configs/*_defconfig 2>/dev/null || true
         """.trimIndent()
 
-        val (_, lines) = execute(rootfs, branch, script) {}
+        val (_, lines) = execute(rootfs, target, script) {}
         lines.mapNotNull { line ->
             line.trim().substringAfterLast('/').takeIf { it.endsWith("_defconfig") }
         }.distinct()
@@ -107,29 +109,30 @@ class KernelBuilder(private val context: Context) {
 
     fun build(
         rootfs: File,
-        branch: KernelBranch,
+        target: CompileTarget,
         options: Options,
         onLine: (String) -> Unit,
     ): Result<Outcome> = runCatching {
         check(options.defconfig.isNotBlank()) { "请选择或填写 defconfig" }
         check(rootfs.isDirectory) { "容器尚未部署" }
         check(File(rootfs, "bin/sh").exists()) { "容器缺少 /bin/sh" }
-        check(sourceDir(branch).isDirectory) { "源码尚未下载" }
+        check(sourceDir(target).isDirectory) { "源码尚未下载" }
 
         ProcessGuard.cleanStale(rootfs)
 
-        val (exit, lines) = execute(rootfs, branch, buildScript(branch, options), onLine)
+        val (exit, lines) = execute(rootfs, target, buildScript(target, options), onLine)
 
         ProcessGuard.cleanStale(rootfs)
         check(exit == 0) { "编译退出码 $exit" }
 
-        val artifact = File(sourceDir(branch), "out/arch/arm64/boot/${options.target.fileName}")
+        val artifact = File(sourceDir(target), "out/arch/arm64/boot/${options.target.fileName}")
         check(artifact.exists()) { "编译结束但找不到产物：${artifact.absolutePath}" }
         Outcome(lines.joinToString("\n"), artifact)
     }
 
-    private fun buildScript(branch: KernelBranch, options: Options): String {
-        val llvm = if (branch.usesLlvm) "LLVM=1 LLVM_IAS=1" else ""
+    private fun buildScript(target: CompileTarget, options: Options): String {
+        val llvm = if (target.usesLlvm) "LLVM=1 LLVM_IAS=1" else ""
+        val toolchain = target.toolchainId?.let { "/root/toolchains/$it" }.orEmpty()
         val ltoBlock = if (options.disableLto) {
             """
             |# Full LTO 在手机内存上极易 OOM；禁用后可编完，但产物与官方 GKI 二进制不完全一致
@@ -146,8 +149,8 @@ class KernelBuilder(private val context: Context) {
             export TMPDIR=/tmp
             export TERM=dumb
             # 按分支隔离的工具链（Alpine 用 apk --root 装到这里）；有就优先于系统工具
-            TOOLCHAIN=/root/toolchains/${branch.id}
-            if [ -d "${'$'}TOOLCHAIN/usr/bin" ]; then
+            TOOLCHAIN='$toolchain'
+            if [ -n "${'$'}TOOLCHAIN" ] && [ -d "${'$'}TOOLCHAIN/usr/bin" ]; then
               export PATH="${'$'}TOOLCHAIN/usr/bin:${'$'}TOOLCHAIN/bin:${'$'}PATH"
               export LD_LIBRARY_PATH="${'$'}TOOLCHAIN/usr/lib:${'$'}TOOLCHAIN/lib"
               echo "==> 使用分支工具链 ${'$'}TOOLCHAIN"
@@ -156,7 +159,7 @@ class KernelBuilder(private val context: Context) {
             fi
             mkdir -p /etc
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\n' > /etc/resolv.conf
-            cd ${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}
+            cd ${KbuildPaths.innerDir(target.source, target.dir)}
             mkdir -p out
             echo "==> 配置 ${options.defconfig}"
             make O=out ARCH=arm64 $llvm ${options.defconfig}
@@ -169,7 +172,7 @@ class KernelBuilder(private val context: Context) {
 
     private fun execute(
         rootfs: File,
-        branch: KernelBranch,
+        target: CompileTarget,
         innerScript: String,
         onLine: (String) -> Unit,
     ): Pair<Int, List<String>> {
@@ -179,7 +182,7 @@ class KernelBuilder(private val context: Context) {
         inner.setExecutable(true, false)
 
         val outer = File(context.filesDir, "kb-build-outer.sh")
-        outer.writeText(outerScript(rootfs, branch))
+        outer.writeText(outerScript(rootfs, target))
         outer.setExecutable(true, false)
 
         val p = ProcessBuilder("su", "-c", "sh '${outer.absolutePath}'")
@@ -200,9 +203,9 @@ class KernelBuilder(private val context: Context) {
         return exit to lines
     }
 
-    private fun outerScript(rootfs: File, branch: KernelBranch): String {
-        val hostDir = KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, branch.id)
-        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}"
+    private fun outerScript(rootfs: File, target: CompileTarget): String {
+        val hostDir = KbuildPaths.hostDir(target.source, target.dir)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(target.source, target.dir)}"
         return """
             #!/bin/sh
             ROOTFS='${rootfs.absolutePath}'

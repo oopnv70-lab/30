@@ -15,8 +15,27 @@ class KernelDownloader(private val context: Context) {
         process?.destroyForcibly()
         process = null
 
-        val hostDir = KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, branch.id)
-        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}"
+        val dir = KbuildPaths.dirName(branch.id)
+        val hostDir = KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, dir)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, dir)}"
+        runCatching {
+            ProcessBuilder(
+                "su", "-c",
+                "pkill -f 'chroot ${rootfs.absolutePath}' >/dev/null 2>&1 || true; " +
+                    "umount '$bindDir' >/dev/null 2>&1 || true; " +
+                    "rm -rf '$hostDir' '$bindDir'",
+            ).start().waitFor()
+        }
+        ProcessGuard.cleanStale(rootfs)
+    }
+
+    /** 自定义源码下载的取消与清理。 */
+    fun cancelCustom(rootfs: File, name: String) {
+        process?.destroyForcibly()
+        process = null
+
+        val hostDir = KbuildPaths.hostDir(KbuildPaths.SOURCE_CUSTOM, name)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(KbuildPaths.SOURCE_CUSTOM, name)}"
         runCatching {
             ProcessBuilder(
                 "su", "-c",
@@ -40,12 +59,13 @@ class KernelDownloader(private val context: Context) {
 
         ProcessGuard.cleanStale(rootfs)
 
-        val hostDir = KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, branch.id)
-        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}"
+        val dir = KbuildPaths.dirName(branch.id)
+        val hostDir = KbuildPaths.hostDir(KbuildPaths.SOURCE_AOSP, dir)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, dir)}"
 
         val inner = File(rootfs, "tmp/kb-fetch-inner.sh")
         inner.parentFile?.mkdirs()
-        inner.writeText(innerScript(mirror, branch, mode))
+        inner.writeText(innerScript(mirror, branch, mode, dir))
         inner.setExecutable(true, false)
 
         val outer = File(context.filesDir, "kb-fetch-outer.sh")
@@ -67,6 +87,43 @@ class KernelDownloader(private val context: Context) {
         File(hostDir).also {
             check(it.isDirectory) { "源码目录不存在：$hostDir" }
         }
+    }
+
+    /** 用户自定义 git 源码：按用户填写的仓库与分支 clone 到 kbuild/custom/<name>。 */
+    fun downloadCustom(
+        rootfs: File,
+        source: CustomSource,
+        onLine: (String) -> Unit,
+    ): Result<Unit> = runCatching {
+        check(rootfs.isDirectory) { "容器尚未部署" }
+        check(File(rootfs, "bin/sh").exists()) { "容器缺少 /bin/sh" }
+
+        ProcessGuard.cleanStale(rootfs)
+
+        val hostDir = KbuildPaths.hostDir(KbuildPaths.SOURCE_CUSTOM, source.name)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(KbuildPaths.SOURCE_CUSTOM, source.name)}"
+
+        val inner = File(rootfs, "tmp/kb-fetch-inner.sh")
+        inner.parentFile?.mkdirs()
+        inner.writeText(customInnerScript(source))
+        inner.setExecutable(true, false)
+
+        val outer = File(context.filesDir, "kb-fetch-outer.sh")
+        outer.writeText(outerScript(rootfs, hostDir, bindDir))
+        outer.setExecutable(true, false)
+
+        val p = ProcessBuilder("su", "-c", "sh '${outer.absolutePath}'")
+            .redirectErrorStream(true)
+            .start()
+        process = p
+        p.inputStream.bufferedReader().useLines { lines ->
+            lines.forEach(onLine)
+        }
+        val exit = p.waitFor()
+        process = null
+        ProcessGuard.cleanStale(rootfs)
+        check(exit == 0) { "下载脚本退出码 $exit" }
+        check(File(hostDir, "Makefile").exists()) { "下载完成但源码目录没有 Makefile" }
     }
 
     /**
@@ -104,41 +161,45 @@ class KernelDownloader(private val context: Context) {
         exit ${'$'}CODE
         """.trimIndent()
 
+    /** 容器内公共准备：DNS、CA 证书、工目录清空。 */
+    private fun innerPreamble(innerDir: String): String = """
+        #!/bin/sh
+        set -e
+        export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+        mkdir -p /etc
+        printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\nnameserver 1.1.1.1\n' > /etc/resolv.conf
+        if [ ! -e /dev/urandom ]; then
+          echo "警告：容器缺少 /dev/urandom，git 可能无法创建临时文件"
+        fi
+        if [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then
+          if command -v apk >/dev/null 2>&1; then
+            apk add --no-cache ca-certificates >/dev/null 2>&1 || true
+          elif command -v apt-get >/dev/null 2>&1; then
+            apt-get update >/dev/null 2>&1 || true
+            apt-get install -y ca-certificates >/dev/null 2>&1 || true
+          fi
+        fi
+        if [ -s /etc/ssl/certs/ca-certificates.crt ]; then
+          SSL_VERIFY=''
+          CERT_FLAG=''
+        else
+          echo "警告：容器缺少 CA 证书，本次临时关闭 HTTPS 校验"
+          SSL_VERIFY='-c http.sslVerify=false'
+          CERT_FLAG='--check-certificate=false'
+        fi
+        mkdir -p $innerDir
+        cd $innerDir
+        find . -mindepth 1 -maxdepth 1 ! -name 'kb.tar.gz.part' -exec rm -rf {} + 2>/dev/null || true
+        """.trimIndent()
+
     private fun innerScript(
         mirror: KernelMirror,
         branch: KernelBranch,
         mode: DownloadMode,
+        dir: String,
     ): String {
         val ackBranch = Toolchains.ackBranch(branch)
-        val preamble = """
-            #!/bin/sh
-            set -e
-            export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-            mkdir -p /etc
-            printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\nnameserver 1.1.1.1\n' > /etc/resolv.conf
-            if [ ! -e /dev/urandom ]; then
-              echo "警告：容器缺少 /dev/urandom，git 可能无法创建临时文件"
-            fi
-            if [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then
-              if command -v apk >/dev/null 2>&1; then
-                apk add --no-cache ca-certificates >/dev/null 2>&1 || true
-              elif command -v apt-get >/dev/null 2>&1; then
-                apt-get update >/dev/null 2>&1 || true
-                apt-get install -y ca-certificates >/dev/null 2>&1 || true
-              fi
-            fi
-            if [ -s /etc/ssl/certs/ca-certificates.crt ]; then
-              SSL_VERIFY=''
-              CERT_FLAG=''
-            else
-              echo "警告：容器缺少 CA 证书，本次临时关闭 HTTPS 校验"
-              SSL_VERIFY='-c http.sslVerify=false'
-              CERT_FLAG='--check-certificate=false'
-            fi
-            mkdir -p ${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}
-            cd ${KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, branch.id)}
-            find . -mindepth 1 -maxdepth 1 ! -name 'kb.tar.gz.part' -exec rm -rf {} + 2>/dev/null || true
-            """.trimIndent()
+        val preamble = innerPreamble(KbuildPaths.innerDir(KbuildPaths.SOURCE_AOSP, dir))
 
         val body = if (mode == DownloadMode.FAST && mirror.supportsArchive) {
             val url = KernelSources.archiveUrl(mirror, ackBranch)
@@ -177,5 +238,20 @@ class KernelDownloader(private val context: Context) {
         }
 
         return preamble + "\n" + body
+    }
+
+    private fun customInnerScript(source: CustomSource): String {
+        val preamble = innerPreamble(
+            KbuildPaths.innerDir(KbuildPaths.SOURCE_CUSTOM, source.name),
+        )
+        val branch = source.branch.trim()
+        val branchArg = if (branch.isNotEmpty()) "-b \"$branch\"" else ""
+        return preamble + "\n" + """
+            |# 自定义源码：只允许用户显式给出的仓库，不拼接任何外部输入
+            |git ${'$'}SSL_VERIFY -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 \
+            |  clone --progress --depth=1 --single-branch $branchArg "${source.url}" .
+            |test -f ./Makefile || { echo "clone 完成但未找到 Makefile"; exit 1; }
+            |echo "CLONE_READY"
+        """.trimMargin()
     }
 }

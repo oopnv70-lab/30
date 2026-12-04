@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.example.kbuilder.R
 import com.example.kbuilder.core.BuildTarget
+import com.example.kbuilder.core.CompileTarget
 import com.example.kbuilder.core.ContainerState
 import com.example.kbuilder.core.KernelBranch
 import com.example.kbuilder.ui.HomeUiState
@@ -41,7 +42,7 @@ import com.example.kbuilder.ui.HomeUiState
 @Composable
 fun CompilePage(
     state: HomeUiState,
-    onSelectBuildBranch: (KernelBranch) -> Unit,
+    onSelectBuildTarget: (CompileTarget) -> Unit,
     onScanDefconfigs: () -> Unit,
     onSelectDefconfig: (String) -> Unit,
     onSelectTarget: (BuildTarget) -> Unit,
@@ -54,7 +55,7 @@ fun CompilePage(
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    val readyBranches = KernelBranch.entries.filter { it.id in state.readyBranches }
+    val available = state.targets.filter { it.id in state.readyTargets }
 
     Column(
         modifier = modifier
@@ -91,7 +92,7 @@ fun CompilePage(
                 )
                 Text(
                     text = "${stringResource(R.string.source)}: " +
-                        if (state.buildBranch.id in state.readyBranches) {
+                        if (state.compileTarget.id in state.readyTargets) {
                             stringResource(R.string.kernel_ready)
                         } else {
                             stringResource(R.string.not_selected)
@@ -109,27 +110,27 @@ fun CompilePage(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(4.dp))
-                if (readyBranches.isEmpty()) {
+                if (available.isEmpty()) {
                     Text(
                         text = stringResource(R.string.no_ready_source),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    readyBranches.forEach { branch ->
+                    available.forEach { target ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = !state.building) { onSelectBuildBranch(branch) }
+                                .clickable(enabled = !state.building) { onSelectBuildTarget(target) }
                                 .padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(
-                                selected = state.buildBranch == branch,
-                                onClick = { onSelectBuildBranch(branch) },
+                                selected = state.compileTarget == target,
+                                onClick = { onSelectBuildTarget(target) },
                                 enabled = !state.building,
                             )
-                            Text(branch.label, style = MaterialTheme.typography.bodyMedium)
+                            Text(target.label, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }

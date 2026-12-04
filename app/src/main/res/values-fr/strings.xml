@@ -28,6 +28,9 @@
     <string name="shizuku_not_granted">Non autorisé</string>
     <string name="shizuku_granted">Autorisé</string>
     <string name="shizuku_grant">Autoriser</string>
+    <string name="shizuku_check">Vérifier</string>
+    <string name="toast_shizuku_not_running">Lancez l\'application Shizuku avant d\'autoriser</string>
+    <string name="toast_shizuku_failed">Impossible de demander l\'autorisation Shizuku ; autorisez cette application dans Shizuku</string>
     <string name="not_detected">Non détecté</string>
     <string name="reading">Lecture…</string>
 
@@ -119,6 +122,11 @@
     <string name="source_official_android">Noyau officiel Android (kernel/common)</string>
     <string name="source_mirror">Source de téléchargement</string>
     <string name="download_kernel">Télécharger la source du noyau</string>
+    <string name="custom_source">Source personnalisée</string>
+    <string name="custom_source_name">Nom du dossier (ASCII)</string>
+    <string name="custom_source_url">URL du dépôt Git</string>
+    <string name="custom_source_branch">Branche (par défaut si vide)</string>
+    <string name="custom_source_hint">Tout dépôt git (noyaux constructeurs, branches, etc.) ; compilé avec LLVM</string>
     <string name="downloading">Téléchargement…</string>
     <string name="kernel_ready">Source prête</string>
     <string name="mode_standard">Standard (git clone)</string>

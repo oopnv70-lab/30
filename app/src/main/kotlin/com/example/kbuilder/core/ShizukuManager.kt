@@ -33,9 +33,12 @@ object ShizukuManager {
         return if (granted) ShizukuStatus.GRANTED else ShizukuStatus.NOT_GRANTED
     }
 
-    fun requestPermission(requestCode: Int) {
-        runCatching { Shizuku.requestPermission(requestCode) }
-    }
+    /** 返回是否成功把授权请求交给 Shizuku；binder 不通或异常时返回 false。 */
+    fun requestPermission(requestCode: Int): Boolean = runCatching {
+        if (!Shizuku.pingBinder()) return false
+        Shizuku.requestPermission(requestCode)
+        true
+    }.getOrDefault(false)
 
     fun addPermissionListener(listener: Shizuku.OnRequestPermissionResultListener) {
         runCatching { Shizuku.addRequestPermissionResultListener(listener) }

@@ -109,7 +109,17 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
     }
 
     val grantShizuku: () -> Unit = {
-        ShizukuManager.requestPermission(SHIZUKU_REQUEST_CODE)
+        when (ShizukuManager.status()) {
+            ShizukuStatus.GRANTED -> Unit
+            ShizukuStatus.NOT_GRANTED -> {
+                if (!ShizukuManager.requestPermission(SHIZUKU_REQUEST_CODE)) {
+                    Toast.makeText(context, R.string.toast_shizuku_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+            ShizukuStatus.NOT_RUNNING -> {
+                Toast.makeText(context, R.string.toast_shizuku_not_running, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     val openAutoStart: () -> Unit = {
@@ -252,11 +262,12 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onDownload = viewModel::downloadKernel,
                     onTestMirrors = viewModel::testMirrors,
                     onCancelDownload = viewModel::cancelDownload,
+                    onDownloadCustom = viewModel::downloadCustomSource,
                 )
 
                 tab == AppTab.COMPILE -> CompilePage(
                     state = state,
-                    onSelectBuildBranch = viewModel::selectBuildBranch,
+                    onSelectBuildTarget = viewModel::selectBuildTarget,
                     onScanDefconfigs = viewModel::scanDefconfigs,
                     onSelectDefconfig = viewModel::selectDefconfig,
                     onSelectTarget = viewModel::selectBuildTarget,

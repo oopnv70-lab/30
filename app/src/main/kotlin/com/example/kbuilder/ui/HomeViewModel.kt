@@ -11,9 +11,11 @@ import com.example.kbuilder.KbuilderApplication.Companion.KEY_LANGUAGE
 import com.example.kbuilder.KbuilderApplication.Companion.PREFS
 import com.example.kbuilder.core.AnyKernel3Packer
 import com.example.kbuilder.core.BuildTarget
+import com.example.kbuilder.core.CompileTarget
 import com.example.kbuilder.core.ContainerInstaller
 import com.example.kbuilder.core.ContainerManager
 import com.example.kbuilder.core.ContainerState
+import com.example.kbuilder.core.CustomSource
 import com.example.kbuilder.core.DeviceProbe
 import com.example.kbuilder.core.DeviceSnapshot
 import com.example.kbuilder.core.Distro
@@ -26,6 +28,7 @@ import com.example.kbuilder.core.DownloadMode
 import com.example.kbuilder.core.KernelBranch
 import com.example.kbuilder.core.KernelFamily
 import com.example.kbuilder.core.Toolchains
+import com.example.kbuilder.core.KbuildPaths
 import com.example.kbuilder.core.KernelBuilder
 import com.example.kbuilder.core.KernelDownloader
 import com.example.kbuilder.core.KernelSources
@@ -67,12 +70,15 @@ data class HomeUiState(
     val downloading: Boolean = false,
     val downloadLog: String = "",
     val kernelDownloaded: Boolean = false,
-    val readyBranches: Set<String> = emptySet(),
+    val readyTargets: Set<String> = emptySet(),
+    val targets: List<CompileTarget> = emptyList(),
+    val customSources: List<CustomSource> = emptyList(),
     val testingMirrors: Boolean = false,
     val mirrorLatency: Map<String, Long> = emptyMap(),
     val mirrorFailures: Map<String, String> = emptyMap(),
     val defconfigs: List<String> = emptyList(),
-    val buildBranch: KernelBranch = KernelBranch.K6_6,
+    val compileTarget: CompileTarget =
+        CompileTarget("aosp:6.6", "6.6", KbuildPaths.SOURCE_AOSP, "6_6", true, "6.6"),
     val defconfig: String = "defconfig",
     val buildTarget: BuildTarget = BuildTarget.IMAGE,
     val buildJobs: Int = 4,
@@ -93,6 +99,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     @Volatile
     private var downloadCancelled = false
+
+    @Volatile
+    private var customDownloadName: String? = null
+
+    private fun targetsFor(customs: List<CustomSource>): List<CompileTarget> =
+        KernelBranch.entries.map { branch ->
+            CompileTarget(
+                "aosp:${branch.id}",
+                branch.label,
+                KbuildPaths.SOURCE_AOSP,
+                KbuildPaths.dirName(branch.id),
+                branch.usesLlvm,
+                branch.id,
+            )
+        } + customs.map { it.toTarget() }
 
     companion object {
         private const val REQUIRED_STORAGE_BYTES = 20L * 1024L * 1024L * 1024L
@@ -122,8 +143,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 .map { it.id }
                 .toSet()
             // 源码就绪以磁盘为准（App 重启/状态重置都不影响），无 root 时无法探测
+            val customs = CustomSource.load(getApplication())
+            val targets = targetsFor(customs)
             val readySources = if (device.hasRoot) {
-                KernelBuilder(getApplication()).readyBranches()
+                KernelBuilder(getApplication()).readyTargets(targets)
             } else {
                 emptySet()
             }
@@ -141,8 +164,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     availableStorageBytes = availableStorage,
                     storageEnough = storageEnough,
                     installedBranches = installed,
-                    readyBranches = readySources,
-                    kernelDownloaded = readySources.contains(branch.id),
+                    readyTargets = readySources,
+                    targets = targets,
+                    customSources = customs,
+                    kernelDownloaded = readySources.contains("aosp:${branch.id}"),
                     downloadFamily = it.toolchainBranch.family,
                     loading = false,
                 )
@@ -169,7 +194,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update {
             it.copy(
                 toolchainBranch = branch,
-                kernelDownloaded = it.readyBranches.contains(branch.id),
+                kernelDownloaded = it.readyTargets.contains("aosp:${branch.id}"),
             )
         }
     }
@@ -185,7 +210,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 downloadFamily = family,
                 toolchainBranch = branch,
-                kernelDownloaded = it.readyBranches.contains(branch.id),
+                kernelDownloaded = it.readyTargets.contains("aosp:${branch.id}"),
             )
         }
     }
@@ -318,7 +343,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     _state.update {
                         it.copy(
                             kernelDownloaded = true,
-                            readyBranches = it.readyBranches + branch.id,
+                            readyTargets = it.readyTargets + "aosp:${branch.id}",
                             downloadLog = it.downloadLog + "\n源码已就绪",
                         )
                     }
@@ -360,25 +385,102 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         if (!_state.value.downloading) return
         downloadCancelled = true
         val app = getApplication<Application>()
-        downloader?.cancel(ContainerManager.rootfsDir(app), _state.value.toolchainBranch)
+        val rootfs = ContainerManager.rootfsDir(app)
+        val customName = customDownloadName
+        if (customName != null) {
+            downloader?.cancelCustom(rootfs, customName)
+        } else {
+            downloader?.cancel(rootfs, _state.value.toolchainBranch)
+        }
+        customDownloadName = null
         _state.update {
             it.copy(
                 downloading = false,
                 kernelDownloaded = false,
-                readyBranches = it.readyBranches - it.toolchainBranch.id,
+                readyTargets = if (customName != null) {
+                    it.readyTargets
+                } else {
+                    it.readyTargets - "aosp:${it.toolchainBranch.id}"
+                },
                 downloadLog = it.downloadLog + "\n已停止下载，已删除下载内容",
             )
         }
     }
 
-    fun selectBuildBranch(branch: KernelBranch) {
+    fun downloadCustomSource(name: String, url: String, branch: String) {
+        val current = _state.value
+        if (current.downloading) return
+        if (current.containerState != ContainerState.READY) {
+            _state.update { it.copy(downloadLog = "请先安装容器") }
+            return
+        }
+        if (current.device?.hasRoot != true) {
+            _state.update { it.copy(downloadLog = "需要 root 权限才能进入容器拉取源码") }
+            return
+        }
+        val trimmedUrl = url.trim()
+        if (!trimmedUrl.startsWith("http://") && !trimmedUrl.startsWith("https://")) {
+            _state.update { it.copy(downloadLog = "仓库地址必须以 http(s):// 开头") }
+            return
+        }
+        val safeName = name.trim().ifBlank {
+            trimmedUrl.substringAfterLast('/').removeSuffix(".git")
+        }.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        if (safeName.isBlank() || safeName == "." || safeName == "..") {
+            _state.update { it.copy(downloadLog = "目录名无效") }
+            return
+        }
+
+        val source = CustomSource(safeName, trimmedUrl, branch.trim())
+        viewModelScope.launch(Dispatchers.IO) {
+            CustomSource.save(getApplication(), source)
+            _state.update { it.copy(downloading = true, downloadLog = "") }
+            downloadCancelled = false
+            customDownloadName = source.name
+            val app = getApplication<Application>()
+            val instance = KernelDownloader(app)
+            downloader = instance
+            val result = instance.downloadCustom(ContainerManager.rootfsDir(app), source) { line ->
+                _state.update {
+                    it.copy(downloadLog = (it.downloadLog + "\n" + line).takeLast(8000))
+                }
+            }
+            downloader = null
+            customDownloadName = null
+            val target = source.toTarget()
+            result.fold(
+                onSuccess = {
+                    val customs = CustomSource.load(app)
+                    _state.update {
+                        it.copy(
+                            customSources = customs,
+                            targets = targetsFor(customs),
+                            readyTargets = it.readyTargets + target.id,
+                            compileTarget = target,
+                            downloadLog = it.downloadLog + "\n源码已就绪：${target.label}",
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    if (!downloadCancelled) {
+                        _state.update {
+                            it.copy(downloadLog = it.downloadLog + "\n失败：${error.message}")
+                        }
+                    }
+                },
+            )
+            _state.update { it.copy(downloading = false) }
+        }
+    }
+
+    fun selectBuildTarget(target: CompileTarget) {
         _state.update {
             it.copy(
-                buildBranch = branch,
-                // defconfig 是每个分支自己的，切分支必须重新扫描
+                compileTarget = target,
+                // defconfig 是每个目标自己的，切换后必须重新扫描
                 defconfigs = emptyList(),
                 defconfig = "defconfig",
-                buildLog = "已切换到 ${branch.label}，请扫描 defconfig",
+                buildLog = "已切换到 ${target.label}，请扫描 defconfig",
             )
         }
     }
@@ -398,10 +500,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             val builder = KernelBuilder(app)
-            when (builder.probeSource(current.buildBranch)) {
+            when (builder.probeSource(current.compileTarget)) {
                 KernelBuilder.SourceProbe.MISSING -> {
                     _state.update {
-                        it.copy(buildLog = "未找到 ${current.buildBranch.label} 的源码，请先在下载页获取")
+                        it.copy(buildLog = "未找到 ${current.compileTarget.label} 的源码，请先在下载页获取")
                     }
                     return@launch
                 }
@@ -417,7 +519,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }
             _state.update { it.copy(buildLog = "正在扫描 defconfig…") }
             val result = builder
-                .scanDefconfigs(ContainerManager.rootfsDir(app), current.buildBranch)
+                .scanDefconfigs(ContainerManager.rootfsDir(app), current.compileTarget)
             result.fold(
                 onSuccess = { list ->
                     _state.update { state ->
@@ -474,13 +576,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val app = getApplication<Application>()
             val instance = KernelBuilder(app)
             // 不信内存状态，直接探磁盘：App 重启后 kernelDownloaded 可能丢失
-            when (instance.probeSource(current.buildBranch)) {
+            when (instance.probeSource(current.compileTarget)) {
                 KernelBuilder.SourceProbe.MISSING -> {
                     _state.update { state ->
                         state.copy(
                             kernelDownloaded = false,
-                            readyBranches = state.readyBranches - current.buildBranch.id,
-                            buildLog = "未找到 ${current.buildBranch.label} 的源码，请先在下载页获取",
+                            readyTargets = state.readyTargets - current.compileTarget.id,
+                            buildLog = "未找到 ${current.compileTarget.label} 的源码，请先在下载页获取",
                         )
                     }
                     return@launch
@@ -499,7 +601,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             kernelBuilder = instance
             val result = instance.build(
                 ContainerManager.rootfsDir(app),
-                current.buildBranch,
+                current.compileTarget,
                 KernelBuilder.Options(
                     defconfig = current.defconfig,
                     target = current.buildTarget,
@@ -545,7 +647,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val label = "${current.buildBranch.label}-${current.defconfig}"
+        val label = "${current.compileTarget.label}-${current.defconfig}"
         viewModelScope.launch(Dispatchers.IO) {
             _state.update { it.copy(packing = true, packagePath = null) }
             val result = AnyKernel3Packer(getApplication()).pack(

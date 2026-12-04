@@ -28,6 +28,9 @@
     <string name="shizuku_not_granted">未授权</string>
     <string name="shizuku_granted">已授权</string>
     <string name="shizuku_grant">授权</string>
+    <string name="shizuku_check">检查</string>
+    <string name="toast_shizuku_not_running">请先启动 Shizuku 应用再授权</string>
+    <string name="toast_shizuku_failed">无法申请 Shizuku 权限，请在 Shizuku 里手动允许本应用</string>
     <string name="not_detected">未检测到</string>
     <string name="reading">读取中…</string>
 
@@ -119,6 +122,11 @@
     <string name="source_official_android">Android 官方内核（kernel/common）</string>
     <string name="source_mirror">下载源</string>
     <string name="download_kernel">下载内核源码</string>
+    <string name="custom_source">自定义源码</string>
+    <string name="custom_source_name">目录名（英文）</string>
+    <string name="custom_source_url">Git 仓库地址</string>
+    <string name="custom_source_branch">分支（留空用默认分支）</string>
+    <string name="custom_source_hint">支持任意 git 仓库（厂商内核、内核分支等），按 LLVM 工具链编译</string>
     <string name="downloading">下载中…</string>
     <string name="kernel_ready">源码已就绪</string>
     <string name="mode_standard">标准模式（git clone）</string>

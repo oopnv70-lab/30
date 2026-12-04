@@ -16,13 +16,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -57,10 +63,15 @@ fun DownloadPage(
     onDownload: () -> Unit,
     onTestMirrors: () -> Unit,
     onCancelDownload: () -> Unit,
+    onDownloadCustom: (String, String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    var showCustomDialog by remember { mutableStateOf(false) }
+    var customName by remember { mutableStateOf("") }
+    var customUrl by remember { mutableStateOf("") }
+    var customBranch by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
@@ -221,6 +232,13 @@ fun DownloadPage(
                     }
                 }
 
+                TextButton(
+                    onClick = { showCustomDialog = true },
+                    enabled = !state.downloading,
+                ) {
+                    Text(stringResource(R.string.custom_source))
+                }
+
                 if (state.downloadLog.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Row(
@@ -259,6 +277,55 @@ fun DownloadPage(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 24.dp),
+        )
+    }
+
+    if (showCustomDialog) {
+        AlertDialog(
+            onDismissRequest = { showCustomDialog = false },
+            title = { Text(stringResource(R.string.custom_source)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.custom_source_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = customName,
+                        onValueChange = { customName = it },
+                        label = { Text(stringResource(R.string.custom_source_name)) },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = customUrl,
+                        onValueChange = { customUrl = it },
+                        label = { Text(stringResource(R.string.custom_source_url)) },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = customBranch,
+                        onValueChange = { customBranch = it },
+                        label = { Text(stringResource(R.string.custom_source_branch)) },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = customUrl.startsWith("http"),
+                    onClick = {
+                        onDownloadCustom(customName, customUrl, customBranch)
+                        showCustomDialog = false
+                    },
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCustomDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 }
