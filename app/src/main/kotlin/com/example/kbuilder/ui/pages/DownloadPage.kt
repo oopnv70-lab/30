@@ -42,7 +42,6 @@ import com.example.kbuilder.ui.HomeUiState
 @Composable
 private fun familyLabel(family: KernelFamily): String = stringResource(
     when (family) {
-        KernelFamily.FAMILY_4 -> R.string.family_4x
         KernelFamily.FAMILY_5 -> R.string.family_5x
         KernelFamily.FAMILY_6 -> R.string.family_6x
     },

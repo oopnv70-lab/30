@@ -8,7 +8,6 @@
     <string name="nav_tasks">Tasks</string>
     <string name="settings">Settings</string>
     <string name="back">Back</string>
-    <string name="family_4x">4.x kernels</string>
     <string name="family_5x">5.x kernels</string>
     <string name="family_6x">6.x kernels</string>
 
@@ -107,7 +106,6 @@
     <string name="toolchain_installing">Installing…</string>
     <string name="toolchain_installed">Installed</string>
     <string name="toolchain_not_installed">Not installed</string>
-    <string name="profile_4x">Kernel 4.x (GCC)</string>
     <string name="profile_5x">Kernel 5.x (LLVM)</string>
     <string name="profile_6x">Kernel 6.x (LLVM + pahole)</string>
     <string name="copy_log">Copy log</string>

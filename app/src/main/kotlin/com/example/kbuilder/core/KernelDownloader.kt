@@ -143,7 +143,7 @@ class KernelDownloader(private val context: Context) {
             find . -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
             """.trimIndent()
 
-        val body = if (mode == DownloadMode.FAST) {
+        val body = if (mode == DownloadMode.FAST && mirror.supportsArchive) {
             val url = KernelSources.archiveUrl(mirror, ackBranch)
             val strip = if (mirror.id == "github") "--strip-components=1" else ""
             """
@@ -158,7 +158,13 @@ class KernelDownloader(private val context: Context) {
             |echo "FAST_READY"
             """.trimMargin()
         } else {
-            """
+            val fallbackNote = if (mode == DownloadMode.FAST) {
+                // 国内镜像不支持 +archive，硬走 tarball 只会 404；回退 clone 并提示
+                "echo \"该镜像不支持 tarball，已回退 git clone（多线程下载仅官方/GitHub 支持）\"\n"
+            } else {
+                ""
+            }
+            fallbackNote + """
             |git ${'$'}SSL_VERIFY clone --depth=1 --single-branch -b "$ackBranch" "${mirror.baseUrl}" .
             |echo "CLONE_READY"
             """.trimMargin()

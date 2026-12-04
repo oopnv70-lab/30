@@ -1,14 +1,14 @@
 package com.example.kbuilder.core
 
 enum class KernelFamily(val label: String) {
-    FAMILY_4("4.x"),
     FAMILY_5("5.x"),
     FAMILY_6("6.x"),
 }
 
 /**
  * 内核分支粒度：同一代际下不同小版本的工具链需求不同，必须分开选择。
- * 4.x 走 GCC 路线，5.x/6.x 走 LLVM；6.x 开 BTF 时需要 pahole。
+ * 5.x/6.x 走 LLVM；6.x 开 BTF 时需要 pahole。
+ * 注：android-4.9/4.14/4.19/5.4 已从 kernel/common 下线（官方与 GitHub 镜像均 404，2026-12 实测），不再提供。
  */
 enum class KernelBranch(
     val id: String,
@@ -17,10 +17,6 @@ enum class KernelBranch(
     val usesLlvm: Boolean,
     val needsPahole: Boolean,
 ) {
-    K4_9("4.9", "4.9", KernelFamily.FAMILY_4, false, false),
-    K4_14("4.14", "4.14", KernelFamily.FAMILY_4, false, false),
-    K4_19("4.19", "4.19", KernelFamily.FAMILY_4, false, false),
-    K5_4("5.4", "5.4", KernelFamily.FAMILY_5, true, false),
     K5_10("5.10", "5.10", KernelFamily.FAMILY_5, true, false),
     K5_15("5.15", "5.15", KernelFamily.FAMILY_5, true, false),
     K6_1("6.1", "6.1", KernelFamily.FAMILY_6, true, true),
@@ -62,10 +58,6 @@ object Toolchains {
 
     /** 把 4.9 / 6.6 这类内核版本映射到 Android common kernel 的分支名。 */
     fun ackBranch(branch: KernelBranch): String = when (branch) {
-        KernelBranch.K4_9 -> "android-4.9"
-        KernelBranch.K4_14 -> "android-4.14"
-        KernelBranch.K4_19 -> "android-4.19"
-        KernelBranch.K5_4 -> "android-5.4"
         KernelBranch.K5_10 -> "android12-5.10"
         KernelBranch.K5_15 -> "android13-5.15"
         KernelBranch.K6_1 -> "android14-6.1"

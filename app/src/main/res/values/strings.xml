@@ -8,7 +8,6 @@
     <string name="nav_tasks">任务</string>
     <string name="settings">设置</string>
     <string name="back">返回</string>
-    <string name="family_4x">4 系内核</string>
     <string name="family_5x">5 系内核</string>
     <string name="family_6x">6 系内核</string>
 
@@ -107,7 +106,6 @@
     <string name="toolchain_installing">安装中…</string>
     <string name="toolchain_installed">已安装</string>
     <string name="toolchain_not_installed">未安装</string>
-    <string name="profile_4x">内核 4.x（GCC）</string>
     <string name="profile_5x">内核 5.x（LLVM）</string>
     <string name="profile_6x">内核 6.x（LLVM + pahole）</string>
     <string name="copy_log">复制日志</string>

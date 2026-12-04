@@ -8,7 +8,6 @@
     <string name="nav_tasks">Tâches</string>
     <string name="settings">Paramètres</string>
     <string name="back">Retour</string>
-    <string name="family_4x">Noyaux 4.x</string>
     <string name="family_5x">Noyaux 5.x</string>
     <string name="family_6x">Noyaux 6.x</string>
 
@@ -107,7 +106,6 @@
     <string name="toolchain_installing">Installation…</string>
     <string name="toolchain_installed">Installé</string>
     <string name="toolchain_not_installed">Non installé</string>
-    <string name="profile_4x">Noyau 4.x (GCC)</string>
     <string name="profile_5x">Noyau 5.x (LLVM)</string>
     <string name="profile_6x">Noyau 6.x (LLVM + pahole)</string>
     <string name="copy_log">Copier le journal</string>

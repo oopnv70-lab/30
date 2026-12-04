@@ -23,9 +23,14 @@ class MirrorSpeedTester {
     }
 
     private fun testOne(mirror: KernelMirror, branch: KernelBranch): Result {
-        val archive = KernelSources.archiveUrl(mirror, Toolchains.ackBranch(branch))
+        // 支持 tarball 的源测归档地址；不支持的源测它实际使用的 clone 端点
+        val probeUrl = if (mirror.supportsArchive) {
+            KernelSources.archiveUrl(mirror, Toolchains.ackBranch(branch))
+        } else {
+            "${mirror.baseUrl}/info/refs?service=git-upload-pack"
+        }
         val started = System.nanoTime()
-        val connection = open(archive, head = true)
+        val connection = open(probeUrl, head = true)
         return try {
             val code = connection.responseCode
             if (code in 200..399) {
