@@ -87,6 +87,7 @@
     <string name="build_mode_external">Script externe</string>
     <string name="skip_ak3">Ne pas empaqueter AnyKernel3</string>
     <string name="skip_ak3_hint">Si activé, la compilation ne produit qu\'un zip simple (image + System.map) au lieu d\'un paquet flashable</string>
+    <string name="repo_home">Dépôt source</string>
     <string name="scan_defconfig">Scanner les defconfig</string>
     <string name="build_target">Cible</string>
     <string name="build_jobs">Tâches parallèles</string>

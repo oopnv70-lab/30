@@ -87,6 +87,7 @@
     <string name="build_mode_external">外置脚本</string>
     <string name="skip_ak3">不打包 AnyKernel3</string>
     <string name="skip_ak3_hint">开启后编译完成仅生成普通压缩包（含镜像与 System.map），不生成刷机包</string>
+    <string name="repo_home">原仓库</string>
     <string name="scan_defconfig">扫描 defconfig</string>
     <string name="build_target">编译目标</string>
     <string name="build_jobs">并行任务</string>

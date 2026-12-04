@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -72,6 +73,7 @@ fun SettingsPage(
     var customSha by remember { mutableStateOf("") }
     var showGroupDialog by remember { mutableStateOf(false) }
     var groupName by remember { mutableStateOf("") }
+    val uriHandler = LocalUriHandler.current
 
     Column(
         modifier = modifier
@@ -130,6 +132,16 @@ fun SettingsPage(
         TextButton(onClick = { showGroupDialog = true }) {
             Text(stringResource(R.string.add_source_group))
         }
+
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.repo_home) + "\nhttps://github.com/oopnv70-lab/30",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.clickable {
+                uriHandler.openUri("https://github.com/oopnv70-lab/30")
+            },
+        )
     }
 
     if (showCustomDialog) {
