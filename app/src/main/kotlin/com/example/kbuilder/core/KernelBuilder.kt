@@ -42,11 +42,18 @@ class KernelBuilder(private val context: Context) {
     fun sourceDir(target: CompileTarget): File =
         File(KbuildPaths.hostDir(target.source, target.dir))
 
-    /** 源码压缩包落点：放在容器内独立目录，不随工作目录一起被删除。 */
+    /**
+     * 源码压缩包落点：/var/kb-archives/<分类>/<目录>.tar.gz，与源码目录结构同构。
+     * 分级避免「分类-目录」扁平拼接在名称含 - 时的歧义，也不随工作目录删除。
+     */
     fun sourceArchive(rootfs: File, target: CompileTarget): File =
-        File(rootfs, "var/kb-archives/${target.source}-${target.dir}.tar.gz")
+        File(rootfs, "var/kb-archives/${target.source}/${target.dir}.tar.gz")
 
     private fun archiveInContainer(target: CompileTarget): String =
+        "/var/kb-archives/${target.source}/${target.dir}.tar.gz"
+
+    /** 旧版扁平包路径，仅用于首次迁移。 */
+    private fun legacyArchiveInContainer(target: CompileTarget): String =
         "/var/kb-archives/${target.source}-${target.dir}.tar.gz"
 
     /**
