@@ -24,6 +24,8 @@ class KernelBuilder(private val context: Context) {
         val integrateSukisu: Boolean,
         /** 外置构建钩子：defconfig 之后、编译之前执行，用于集成 root 管理器/SUSFS/KPM 等。 */
         val hookScript: File?,
+        /** 构建步骤卡片（按顺序执行）；非空时忽略 hookScript/integrateSukisu。 */
+        val steps: List<BuildStep> = emptyList(),
     )
 
     data class Outcome(val output: String, val artifact: File)
@@ -150,6 +152,13 @@ class KernelBuilder(private val context: Context) {
             ScriptGuard.validate(hook.readText())
             hook.copyTo(File(rootfs, "tmp/kb-hook.sh"), overwrite = true)
         }
+        options.steps.forEach { step ->
+            val path = step.scriptPath ?: return@forEach
+            val file = File(path)
+            if (!file.isFile) return@forEach
+            ScriptGuard.validate(file.readText())
+            file.copyTo(File(rootfs, "tmp/kb-step-${step.id}.sh"), overwrite = true)
+        }
 
         ProcessGuard.cleanStale(rootfs)
 
@@ -173,7 +182,7 @@ class KernelBuilder(private val context: Context) {
     private fun buildScript(target: CompileTarget, options: Options): String {
         val llvm = if (target.usesLlvm) "LLVM=1 LLVM_IAS=1" else ""
         val toolchain = target.toolchainId?.let { "/root/toolchains/$it" }.orEmpty()
-        val sukisuBlock = if (options.integrateSukisu) {
+        val sukisuBlock = if (options.integrateSukisu || options.steps.any { it.kind == "sukisu" }) {
             """
             |# 集成 SukiSU Nova（KernelSU 分支）：链接到 drivers/kernelsu 并启用 CONFIG_KSU
             |if [ ! -d drivers/kernelsu ]; then
@@ -204,6 +213,18 @@ class KernelBuilder(private val context: Context) {
             |  sh /tmp/kb-hook.sh
             |fi
             """.trimMargin()
+        val stepsBlock = if (options.steps.isNotEmpty()) {
+            options.steps.filterNot { it.isCompile }.mapNotNull { step ->
+                when {
+                    step.kind == "sukisu" -> sukisuBlock
+                    step.scriptPath != null -> "echo \"==> 执行构建步骤：${step.label}\"\nsh /tmp/kb-step-${step.id}.sh"
+                    else -> null
+                }
+            }.joinToString("\n")
+        } else {
+            ""
+        }
+        val scopeBlocks = if (options.steps.isNotEmpty()) stepsBlock else hookBlock + sukisuBlock
         return """
             #!/bin/sh
             set -e
@@ -237,8 +258,7 @@ class KernelBuilder(private val context: Context) {
             fi
             echo "==> 配置 ${'$'}DEFCONFIG"
             make O=out ARCH=arm64 $llvm ${'$'}DEFCONFIG
-            $hookBlock
-            $sukisuBlock
+            $scopeBlocks
             $ltoBlock
             echo "==> 编译 ${options.target.fileName}（-j${options.jobs}）"
             make O=out ARCH=arm64 $llvm -j${options.jobs} ${options.target.fileName}

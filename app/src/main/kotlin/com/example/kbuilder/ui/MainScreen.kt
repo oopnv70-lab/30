@@ -60,6 +60,7 @@ import com.example.kbuilder.core.ShizukuStatus
 import com.example.kbuilder.ui.pages.CompilePage
 import com.example.kbuilder.ui.pages.DownloadPage
 import com.example.kbuilder.ui.pages.HomePage
+import com.example.kbuilder.ui.pages.ImportsPage
 import com.example.kbuilder.ui.pages.SettingsPage
 import com.example.kbuilder.ui.pages.TerminalPage
 import com.example.kbuilder.ui.pages.TasksPage
@@ -298,7 +299,13 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onCancelBuild = viewModel::cancelBuild,
                 )
 
-                else -> TasksPage()
+                else -> ImportsPage(
+                    state = state,
+                    onAddStep = viewModel::addBuildStep,
+                    onImportStep = viewModel::importBuildStepScript,
+                    onMoveStep = viewModel::moveBuildStep,
+                    onRemoveStep = viewModel::removeBuildStep,
+                )
             }
 
             if (languageSwitching) {

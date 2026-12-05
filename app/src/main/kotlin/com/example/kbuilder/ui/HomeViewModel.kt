@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.kbuilder.KbuilderApplication.Companion.KEY_LANGUAGE
 import com.example.kbuilder.KbuilderApplication.Companion.PREFS
 import com.example.kbuilder.core.AnyKernel3Packer
+import com.example.kbuilder.core.BuildStep
+import com.example.kbuilder.core.BuildSteps
 import com.example.kbuilder.core.BuildTarget
 import com.example.kbuilder.core.CompileTarget
 import com.example.kbuilder.core.ContainerInstaller
@@ -93,6 +95,7 @@ data class HomeUiState(
     val skipAk3: Boolean = false,
     val terminalOutput: String = "",
     val terminalRunning: Boolean = false,
+    val buildSteps: List<BuildStep> = emptyList(),
     val hookScriptPath: String? = null,
     val hookScriptName: String? = null,
     val building: Boolean = false,
@@ -165,6 +168,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // 源码就绪以磁盘为准（App 重启/状态重置都不影响），无 root 时无法探测
             // 扫描 kbuild 下已存在但未登记的本地源码，纳入编译列表
             val locals = if (device.hasRoot) LocalSourceScanner.scan() else emptyList()
+            val steps = BuildSteps.load(getApplication())
             val customs = CustomSource.load(getApplication()).toMutableList()
             locals.forEach { (group, name) ->
                 if (customs.none { it.group == group && it.name == name }) {
@@ -213,6 +217,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     installedBranches = installed,
                     readyTargets = readySources,
                     targets = targets,
+                    buildSteps = steps,
                     customSources = resolved,
                     sourceGroups = allGroups,
                     kernelDownloaded = readySources.contains("aosp:${branch.id}"),
@@ -669,6 +674,76 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun addBuildStep(kind: String) {
+        val ctx = getApplication<Application>()
+        val steps = _state.value.buildSteps.toMutableList()
+        val label = when (kind) {
+            "susfs" -> "SUSFS 补丁"
+            "kpm" -> "KPM"
+            "sukisu" -> "SukiSU (root 管理器)"
+            else -> "自定义脚本"
+        }
+        val id = "step-${System.currentTimeMillis()}"
+        steps.add(steps.lastIndex.coerceAtLeast(0), BuildStep(id, label, kind))
+        BuildSteps.save(ctx, steps)
+        _state.update { it.copy(buildSteps = steps) }
+    }
+
+    fun importBuildStepScript(stepId: String, uri: android.net.Uri) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val dir = File(ctx.filesDir, "step-scripts").apply { mkdirs() }
+                val file = File(dir, "$stepId.sh")
+                ctx.contentResolver.openInputStream(uri)?.use { input ->
+                    file.outputStream().use { input.copyTo(it) }
+                } ?: error("无法读取所选文件")
+                val text = file.readText()
+                check(text.lineSequence().firstOrNull()?.startsWith("#!") == true) {
+                    "脚本缺少 shebang"
+                }
+                check(text.contains("KBUILD-HOOK:")) {
+                    "脚本缺少规范标记 # KBUILD-HOOK: v1"
+                }
+                file
+            }.fold(
+                onSuccess = { file ->
+                    val steps = _state.value.buildSteps.map {
+                        if (it.id == stepId) it.copy(scriptPath = file.absolutePath) else it
+                    }
+                    BuildSteps.save(ctx, steps)
+                    _state.update {
+                        it.copy(buildSteps = steps, buildLog = it.buildLog + "\n已导入步骤脚本")
+                    }
+                },
+                onFailure = { error ->
+                    _state.update {
+                        it.copy(buildLog = it.buildLog + "\n导入步骤脚本失败：${error.message}")
+                    }
+                },
+            )
+        }
+    }
+
+    fun moveBuildStep(from: Int, to: Int) {
+        val ctx = getApplication<Application>()
+        val steps = _state.value.buildSteps.toMutableList()
+        if (from !in steps.indices || to !in steps.indices) return
+        if (steps[from].isCompile || steps[to].isCompile) return
+        val item = steps.removeAt(from)
+        steps.add(to, item)
+        BuildSteps.save(ctx, steps)
+        _state.update { it.copy(buildSteps = steps) }
+    }
+
+    fun removeBuildStep(id: String) {
+        val ctx = getApplication<Application>()
+        val steps = _state.value.buildSteps.filter { !it.removable || it.id != id }
+        BuildSteps.save(ctx, steps)
+        runCatching { File(ctx.filesDir, "step-scripts/$id.sh").delete() }
+        _state.update { it.copy(buildSteps = steps) }
+    }
+
     fun runTerminalCommand(command: String) {
         if (command.isBlank() || _state.value.terminalRunning) return
         val app = getApplication<Application>()
@@ -822,6 +897,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     disableLto = current.disableLto,
                     integrateSukisu = current.integrateSukisu,
                     hookScript = current.hookScriptPath?.let { File(it) },
+                    steps = current.buildSteps,
                 ),
             ) { line ->
                 _state.update { state ->
