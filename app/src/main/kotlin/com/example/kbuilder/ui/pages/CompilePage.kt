@@ -53,8 +53,6 @@ fun CompilePage(
     onSelectBuildTarget: (CompileTarget) -> Unit,
     onSelectJobs: (Int) -> Unit,
     onToggleLto: (Boolean) -> Unit,
-    onPickHook: () -> Unit,
-    onClearHook: () -> Unit,
     onToggleSkipAk3: (Boolean) -> Unit,
     onSelectPreset: (String?) -> Unit,
     onStartBuild: () -> Unit,
@@ -224,27 +222,6 @@ fun CompilePage(
                     }
                 }
 
-                // 外置构建脚本
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.build_hook), style = MaterialTheme.typography.titleSmall)
-                Text(
-                    text = state.hookScriptPath
-                        ?.let { state.hookScriptName ?: it.substringAfterLast('/') }
-                        ?: stringResource(R.string.build_hook_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onPickHook, enabled = !state.building) {
-                        Text(stringResource(R.string.build_hook_pick))
-                    }
-                    if (state.hookScriptPath != null) {
-                        TextButton(onClick = onClearHook, enabled = !state.building) {
-                            Text(stringResource(R.string.build_hook_clear))
-                        }
-                    }
-                }
-
                 // 不打包 AnyKernel3
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -267,15 +244,6 @@ fun CompilePage(
                     }
                 }
             }
-        }
-
-        val usingExternal = state.hookScriptPath != null
-        if (usingExternal) {
-            Text(
-                text = stringResource(R.string.build_mode) + ": " + stringResource(R.string.build_mode_external),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {

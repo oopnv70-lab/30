@@ -694,16 +694,26 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun addBuildStep(kind: String) {
         val ctx = getApplication<Application>()
         val steps = _state.value.buildSteps.toMutableList()
+        if (kind == "ak3" && steps.any { it.isAk3 }) {
+            _state.update { it.copy(stepMessage = "已有 AnyKernel3 打包卡片") }
+            return
+        }
         val label = when (kind) {
             "susfs" -> "SUSFS 补丁"
             "kpm" -> "KPM"
             "sukisu" -> "SukiSU (root 管理器)"
+            "ak3" -> "AnyKernel3 打包"
             else -> "自定义脚本"
         }
         val id = "step-${System.currentTimeMillis()}"
-        // 新卡片默认放在编译卡之前（编译前步骤区），可再手动拖动
         val compileIndex = steps.indexOfFirst { it.isCompile }
-        steps.add(compileIndex.coerceAtLeast(0), BuildStep(id, label, kind))
+        // 打包卡放在编译卡之后；其余新卡片默认放在编译前步骤区，可再手动拖动
+        val insertAt = if (kind == "ak3") {
+            if (compileIndex >= 0) compileIndex + 1 else steps.size
+        } else {
+            compileIndex.coerceAtLeast(0)
+        }
+        steps.add(insertAt.coerceAtMost(steps.size), BuildStep(id, label, kind))
         BuildSteps.save(ctx, steps)
         _state.update { it.copy(buildSteps = steps) }
     }

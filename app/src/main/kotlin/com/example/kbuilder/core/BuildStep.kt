@@ -36,7 +36,7 @@ object BuildSteps {
         label = "AnyKernel3 打包",
         kind = "ak3",
         movable = true,
-        removable = false,
+        removable = true,
     )
 
     fun default(): List<BuildStep> = listOf(
@@ -68,16 +68,8 @@ object BuildSteps {
             }
         }
         if (parsed.isEmpty()) return default()
-        // 旧数据可能没有编译卡/打包卡：编译卡补末尾，打包卡补在编译卡之后
-        val withCompile = if (parsed.any { it.isCompile }) parsed else parsed + compileStep
-        return if (withCompile.any { it.isAk3 }) {
-            withCompile
-        } else {
-            val ci = withCompile.indexOfFirst { it.isCompile }
-            withCompile.toMutableList().apply {
-                if (ci >= 0) add(ci + 1, ak3Step) else add(ak3Step)
-            }
-        }
+        // 旧数据可能没有编译卡，补在末尾；打包卡可由用户移除，不强制补回
+        return if (parsed.any { it.isCompile }) parsed else parsed + compileStep
     }
 
     fun save(context: Context, steps: List<BuildStep>) {

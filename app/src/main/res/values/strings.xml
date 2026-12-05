@@ -22,6 +22,7 @@
     <string name="jobs_warning_continue">仍然使用</string>
     <string name="step_rename">改名</string>
     <string name="step_rename_title">重命名卡片</string>
+    <string name="step_ak3_label">AnyKernel3 打包</string>
     <string name="step_ak3_hint">编译完成后打包成刷机包；可拖动位置，其他卡片可排在它前后</string>
     <string name="step_fixed">固定</string>
     <string name="preset_save">保存为配置</string>

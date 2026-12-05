@@ -268,6 +268,7 @@ fun ImportsPage(
                         "susfs" to R.string.step_kind_susfs,
                         "kpm" to R.string.step_kind_kpm,
                         "custom" to R.string.step_kind_custom,
+                        "ak3" to R.string.step_ak3_label,
                     ).forEach { (kind, labelRes) ->
                         TextButton(
                             onClick = {
