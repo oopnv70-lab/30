@@ -791,7 +791,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         else -> null
                     }
                     state.copy(
-                        buildLog = (state.buildLog + "\n" + line).takeLast(20000),
+                        buildLog = (state.buildLog + "\n" + line).takeLast(200000),
                         buildStage = stageName ?: state.buildStage,
                         buildStageIndex = stageNo ?: state.buildStageIndex,
                     )
@@ -830,7 +830,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     AnyKernel3Packer(getApplication()).pack(produced, label) { line ->
                         _state.update { state ->
-                            state.copy(buildLog = (state.buildLog + "\n" + line).takeLast(20000))
+                            state.copy(buildLog = (state.buildLog + "\n" + line).takeLast(200000))
                         }
                     }.getOrThrow().zip
                 }
@@ -878,7 +878,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 label,
             ) { line ->
                 _state.update {
-                    it.copy(buildLog = (it.buildLog + "\n" + line).takeLast(20000))
+                    it.copy(buildLog = (it.buildLog + "\n" + line).takeLast(200000))
                 }
             }
             result.fold(

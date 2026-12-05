@@ -156,7 +156,10 @@ class KernelBuilder(private val context: Context) {
         val (exit, lines) = execute(rootfs, target, buildScript(target, options), onLine)
 
         ProcessGuard.cleanStale(rootfs)
-        check(exit == 0) { "编译退出码 $exit" }
+        // 完整日志落盘，避免界面日志上限截断后无法定位错误
+        val logFile = File(context.filesDir, "build-log.txt")
+        runCatching { logFile.writeText(lines.joinToString("\n")) }
+        check(exit == 0) { "编译退出码 $exit（完整日志：${logFile.absolutePath}）" }
 
         val artifact = listOf(
             File(sourceDir(target), "out/arch/arm64/boot/${options.target.fileName}"),
