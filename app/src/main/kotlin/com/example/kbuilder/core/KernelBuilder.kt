@@ -62,10 +62,15 @@ class KernelBuilder(private val context: Context) {
     ): PrepareResult {
         val innerDir = KbuildPaths.innerDir(target.source, target.dir)
         val arch = archiveInContainer(target)
+        val legacy = legacyArchiveInContainer(target)
         val script = """
             #!/bin/sh
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-            mkdir -p /var/kb-archives
+            mkdir -p "/var/kb-archives/${target.source}"
+            # 旧版扁平快照迁移到分级目录（仅首次）
+            if [ ! -s "$arch" ] && [ -s "$legacy" ]; then
+              mv "$legacy" "$arch" && echo "==> 已迁移旧源码快照到分级目录"
+            fi
             if [ -s "$arch" ]; then
               echo "==> 使用已保存的源码包，重建干净工作目录"
               find "$innerDir" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
