@@ -86,6 +86,43 @@ class KernelBuilder(private val context: Context) {
         return if (createdSnapshot) PrepareResult.READY_FIRST_TIME else PrepareResult.READY_FROM_ARCHIVE
     }
 
+    /**
+     * 执行 AnyKernel3 打包卡之后的步骤（打包完成、清理工作目录之前）。
+     * 这些卡片在刷机包生成之后运行，适合做签名、校验、分发的收尾动作。
+     */
+    fun runPostPackSteps(
+        rootfs: File,
+        target: CompileTarget,
+        steps: List<BuildStep>,
+        onLine: (String) -> Unit,
+    ): Boolean {
+        val compileIndex = steps.indexOfFirst { it.isCompile }
+        val ak3Index = steps.indexOfFirst { it.isAk3 }
+        if (compileIndex < 0 || ak3Index < 0 || ak3Index < compileIndex) return true
+        val post = steps.drop(ak3Index + 1)
+            .filter { it.kind != "sukisu" && it.scriptPath != null }
+        val runnable = post.filter { File(it.scriptPath!!).isFile }
+        if (runnable.isEmpty()) return true
+        runnable.forEach { step ->
+            val file = File(step.scriptPath!!)
+            ScriptGuard.validate(file.readText())
+            file.copyTo(File(rootfs, "tmp/kb-step-${step.id}.sh"), overwrite = true)
+        }
+        val script = buildString {
+            appendLine("#!/bin/sh")
+            appendLine("set -e")
+            appendLine("export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+            appendLine("cd \"${KbuildPaths.innerDir(target.source, target.dir)}\"")
+            appendLine("if [ ! -f Makefile ] && [ -f kernel/Makefile ]; then cd kernel; fi")
+            runnable.forEach { step ->
+                appendLine("echo \"==> 打包后步骤：${step.label}\"")
+                appendLine("sh /tmp/kb-step-${step.id}.sh")
+            }
+        }
+        val (exit, _) = execute(rootfs, target, script, onLine)
+        return exit == 0
+    }
+
     /** 编译结束后删除工作目录（保留压缩包），下次从干净副本重建。 */
     fun cleanupSource(rootfs: File, target: CompileTarget) {
         val hostDir = KbuildPaths.hostDir(target.source, target.dir)
@@ -298,13 +335,25 @@ class KernelBuilder(private val context: Context) {
         } else {
             ""
         }
+        val ak3Index = options.steps.indexOfFirst { it.isAk3 }
         val afterBuildBlock = if (options.steps.isNotEmpty()) {
-            val post = options.steps.drop(compileIndex + 1)
+            // 编译后、打包前的卡片：截止到 AnyKernel3 卡（打包卡之后的卡在打包完成后执行）
+            val end = if (ak3Index > compileIndex) ak3Index else options.steps.size
+            val post = options.steps.subList(
+                (compileIndex + 1).coerceAtMost(options.steps.size),
+                end.coerceAtMost(options.steps.size),
+            )
             val ignoredSukisu = post.any { it.kind == "sukisu" }
             val scripts = post.filterNot { it.kind == "sukisu" }
                 .mapNotNull { stepBlock(it, allowSukisu = false) }
                 .joinToString("\n")
+            val ak3Warning = if (ak3Index >= 0 && ak3Index < compileIndex) {
+                "echo \"警告：AnyKernel3 打包卡位于编译之前，位置无效，打包仍在编译完成后执行\""
+            } else {
+                ""
+            }
             listOf(
+                ak3Warning,
                 if (ignoredSukisu) {
                     "echo \"警告：编译后的 SukiSU 卡片已忽略（SukiSU 必须在编译前集成）\""
                 } else {

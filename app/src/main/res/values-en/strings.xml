@@ -20,6 +20,10 @@
     <string name="jobs_warning_title">Parallelism exceeds memory guidance</string>
     <string name="jobs_warning_message">This device has about %1$d GB RAM; %2$d parallel jobs is the recommended limit. Using %3$d may cause very slow builds, OOM failures or system lag. Continue anyway?</string>
     <string name="jobs_warning_continue">Use anyway</string>
+    <string name="step_rename">Rename</string>
+    <string name="step_rename_title">Rename card</string>
+    <string name="step_ak3_hint">Packs a flashable zip after the build; drag to reorder, other cards can go before or after it</string>
+    <string name="step_fixed">Fixed</string>
     <string name="preset_save">Save preset</string>
     <string name="preset_save_title">Save current cards as preset</string>
     <string name="preset_name">Preset name</string>

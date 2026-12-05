@@ -3,7 +3,7 @@ package com.example.kbuilder.core
 import android.content.Context
 import java.io.File
 
-/** 构建步骤卡片：SukiSU / SUSFS / KPM / 自定义脚本 / 编译内核。 */
+/** 构建步骤卡片：SukiSU / SUSFS / KPM / 自定义脚本 / 编译内核 / AnyKernel3 打包。 */
 data class BuildStep(
     val id: String,
     val label: String,
@@ -13,6 +13,10 @@ data class BuildStep(
     val removable: Boolean = true,
 ) {
     val isCompile: Boolean get() = kind == "compile"
+    val isAk3: Boolean get() = kind == "ak3"
+
+    /** 编译卡与打包卡语义固定，不允许改名。 */
+    val renamable: Boolean get() = kind != "compile" && kind != "ak3"
 }
 
 object BuildSteps {
@@ -27,9 +31,18 @@ object BuildSteps {
         removable = false,
     )
 
+    val ak3Step = BuildStep(
+        id = "ak3",
+        label = "AnyKernel3 打包",
+        kind = "ak3",
+        movable = true,
+        removable = false,
+    )
+
     fun default(): List<BuildStep> = listOf(
         BuildStep("sukisu", "SukiSU (root 管理器)", "sukisu"),
         compileStep,
+        ak3Step,
     )
 
     /** 读取步骤；编译卡不再固定末尾，顺序即执行顺序。 */
@@ -55,8 +68,16 @@ object BuildSteps {
             }
         }
         if (parsed.isEmpty()) return default()
-        // 旧数据可能没有编译卡，补一个在末尾，避免无法编译
-        return if (parsed.any { it.isCompile }) parsed else parsed + compileStep
+        // 旧数据可能没有编译卡/打包卡：编译卡补末尾，打包卡补在编译卡之后
+        val withCompile = if (parsed.any { it.isCompile }) parsed else parsed + compileStep
+        return if (withCompile.any { it.isAk3 }) {
+            withCompile
+        } else {
+            val ci = withCompile.indexOfFirst { it.isCompile }
+            withCompile.toMutableList().apply {
+                if (ci >= 0) add(ci + 1, ak3Step) else add(ak3Step)
+            }
+        }
     }
 
     fun save(context: Context, steps: List<BuildStep>) {

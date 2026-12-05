@@ -311,6 +311,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onImportStep = viewModel::importBuildStepScript,
                     onMoveStep = viewModel::moveBuildStep,
                     onRemoveStep = viewModel::removeBuildStep,
+                    onRenameStep = viewModel::renameBuildStep,
                     onSavePreset = viewModel::saveBuildPreset,
                     onApplyPreset = viewModel::applyBuildPreset,
                     onDeletePreset = viewModel::deleteBuildPreset,

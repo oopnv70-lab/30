@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.example.kbuilder.R
+import com.example.kbuilder.core.BuildStep
 import com.example.kbuilder.ui.HomeUiState
 import java.io.File
 import kotlin.math.roundToInt
@@ -51,6 +52,7 @@ fun ImportsPage(
     onImportStep: (String, Uri) -> Unit,
     onMoveStep: (Int, Int) -> Unit,
     onRemoveStep: (String) -> Unit,
+    onRenameStep: (String, String) -> Unit,
     onSavePreset: (String) -> Unit,
     onApplyPreset: (String) -> Unit,
     onDeletePreset: (String) -> Unit,
@@ -68,6 +70,8 @@ fun ImportsPage(
     var addDialog by remember { mutableStateOf(false) }
     var saveDialog by remember { mutableStateOf(false) }
     var presetName by remember { mutableStateOf("") }
+    var renameStep by remember { mutableStateOf<BuildStep?>(null) }
+    var renameText by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
@@ -153,6 +157,12 @@ fun ImportsPage(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )
+                        } else if (step.isAk3) {
+                            Text(
+                                text = stringResource(R.string.step_fixed),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
                         } else {
                             TextButton(
                                 onClick = {
@@ -161,6 +171,16 @@ fun ImportsPage(
                                 },
                             ) {
                                 Text(stringResource(R.string.step_import))
+                            }
+                            if (step.renamable) {
+                                TextButton(
+                                    onClick = {
+                                        renameText = step.label
+                                        renameStep = step
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.step_rename))
+                                }
                             }
                         }
                         if (step.removable) {
@@ -171,6 +191,7 @@ fun ImportsPage(
                     }
                     val info = when {
                         step.isCompile -> stringResource(R.string.step_compile_hint)
+                        step.isAk3 -> stringResource(R.string.step_ak3_hint)
                         step.scriptPath != null -> File(step.scriptPath).name
                         else -> stringResource(R.string.step_not_imported)
                     }
@@ -260,6 +281,37 @@ fun ImportsPage(
                 }
             },
             confirmButton = {},
+        )
+    }
+
+    val renameTarget = renameStep
+    if (renameTarget != null) {
+        AlertDialog(
+            onDismissRequest = { renameStep = null },
+            title = { Text(stringResource(R.string.step_rename_title)) },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRenameStep(renameTarget.id, renameText)
+                        renameStep = null
+                    },
+                    enabled = renameText.isNotBlank(),
+                ) {
+                    Text(stringResource(R.string.step_rename))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameStep = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 

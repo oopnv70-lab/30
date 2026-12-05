@@ -20,6 +20,10 @@
     <string name="jobs_warning_title">并行度超出内存建议</string>
     <string name="jobs_warning_message">当前设备内存约 %1$d GB，建议不超过 %2$d 并行。选择 %3$d 并行可能因内存不足导致编译极慢、OOM 失败或系统卡顿。仍要使用吗？</string>
     <string name="jobs_warning_continue">仍然使用</string>
+    <string name="step_rename">改名</string>
+    <string name="step_rename_title">重命名卡片</string>
+    <string name="step_ak3_hint">编译完成后打包成刷机包；可拖动位置，其他卡片可排在它前后</string>
+    <string name="step_fixed">固定</string>
     <string name="preset_save">保存为配置</string>
     <string name="preset_save_title">保存当前卡片为配置</string>
     <string name="preset_name">配置名称</string>

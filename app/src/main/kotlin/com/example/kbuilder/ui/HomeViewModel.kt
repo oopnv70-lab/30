@@ -701,7 +701,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             else -> "自定义脚本"
         }
         val id = "step-${System.currentTimeMillis()}"
-        steps.add(steps.lastIndex.coerceAtLeast(0), BuildStep(id, label, kind))
+        // 新卡片默认放在编译卡之前（编译前步骤区），可再手动拖动
+        val compileIndex = steps.indexOfFirst { it.isCompile }
+        steps.add(compileIndex.coerceAtLeast(0), BuildStep(id, label, kind))
         BuildSteps.save(ctx, steps)
         _state.update { it.copy(buildSteps = steps) }
     }
@@ -762,6 +764,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         BuildSteps.save(ctx, steps)
         runCatching { File(ctx.filesDir, "step-scripts/$id.sh").delete() }
         _state.update { it.copy(buildSteps = steps) }
+    }
+
+    /** 重命名卡片；编译卡与打包卡不可改名。 */
+    fun renameBuildStep(id: String, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val ctx = getApplication<Application>()
+        val steps = _state.value.buildSteps.map {
+            if (it.id == id && it.renamable) it.copy(label = clean) else it
+        }
+        BuildSteps.save(ctx, steps)
+        _state.update { it.copy(buildSteps = steps, stepMessage = "已重命名：$clean") }
     }
 
     /** 把当前卡片列表保存为命名配置；同名配置直接覆盖。 */
@@ -1012,6 +1026,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 kernelBuilder = null
                 return@launch
             }
+            val buildSteps = current.buildPresets.firstOrNull { it.id == current.selectedPresetId }?.steps
+                ?: current.buildSteps
             val result = instance.build(
                 buildRootfs,
                 current.compileTarget,
@@ -1023,8 +1039,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     jobs = effectiveJobs(current),
                     disableLto = current.disableLto,
                     hookScript = current.hookScriptPath?.let { File(it) },
-                    steps = current.buildPresets.firstOrNull { it.id == current.selectedPresetId }?.steps
-                        ?: current.buildSteps,
+                    steps = buildSteps,
                     paholeMinimum = paholeMinimum(current.compileTarget),
                 ),
             ) { line ->
@@ -1107,6 +1122,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                             }
                         },
                     )
+                    // 打包卡之后的步骤：刷机包已生成，在清理工作目录前执行
+                    if (packed.isSuccess) {
+                        instance.runPostPackSteps(
+                            buildRootfs,
+                            current.compileTarget,
+                            buildSteps,
+                        ) { line ->
+                            _state.update { state ->
+                                state.copy(buildLog = (state.buildLog + "\n" + line).takeLast(200000))
+                            }
+                        }
+                    }
                 }
             } finally {
                 if (prepared == KernelBuilder.PrepareResult.READY_FROM_ARCHIVE) {

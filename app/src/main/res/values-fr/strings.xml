@@ -20,6 +20,10 @@
     <string name="jobs_warning_title">Parallélisme supérieur à la mémoire disponible</string>
     <string name="jobs_warning_message">L\'appareil dispose d\'environ %1$d Go de RAM ; %2$d tâches parallèles sont recommandées au maximum. En utiliser %3$d peut rendre la compilation très lente, provoquer un OOM ou ralentir le système. Continuer quand même ?</string>
     <string name="jobs_warning_continue">Utiliser quand même</string>
+    <string name="step_rename">Renommer</string>
+    <string name="step_rename_title">Renommer la carte</string>
+    <string name="step_ak3_hint">Empaquette un zip flashable après la compilation ; déplaçable, les autres cartes peuvent passer avant ou après</string>
+    <string name="step_fixed">Fixe</string>
     <string name="preset_save">Enregistrer le préréglage</string>
     <string name="preset_save_title">Enregistrer les cartes actuelles comme préréglage</string>
     <string name="preset_name">Nom du préréglage</string>
