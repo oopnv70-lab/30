@@ -55,7 +55,7 @@ class KernelDownloader(private val context: Context) {
         onLine: (String) -> Unit,
     ): Result<File> = runCatching {
         check(rootfs.isDirectory) { "容器尚未部署" }
-        check(File(rootfs, "bin/sh").exists()) { "容器缺少 /bin/sh" }
+        check(ContainerManager.shellExists(rootfs)) { "容器缺少 shell" }
 
         ProcessGuard.cleanStale(rootfs)
 
@@ -96,7 +96,7 @@ class KernelDownloader(private val context: Context) {
         onLine: (String) -> Unit,
     ): Result<Unit> = runCatching {
         check(rootfs.isDirectory) { "容器尚未部署" }
-        check(File(rootfs, "bin/sh").exists()) { "容器缺少 /bin/sh" }
+        check(ContainerManager.shellExists(rootfs)) { "容器缺少 shell" }
 
         ProcessGuard.cleanStale(rootfs)
 

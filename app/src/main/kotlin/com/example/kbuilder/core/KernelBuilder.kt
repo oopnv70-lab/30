@@ -141,7 +141,7 @@ class KernelBuilder(private val context: Context) {
     ): Result<Outcome> = runCatching {
         check(options.defconfig.isNotBlank()) { "请选择或填写 defconfig" }
         check(rootfs.isDirectory) { "容器尚未部署" }
-        check(File(rootfs, "bin/sh").exists()) { "容器缺少 /bin/sh" }
+        check(ContainerManager.shellExists(rootfs)) { "容器缺少 shell" }
         check(sourceDir(target).isDirectory) { "源码尚未下载" }
 
         val hook = options.hookScript?.takeIf { it.isFile }

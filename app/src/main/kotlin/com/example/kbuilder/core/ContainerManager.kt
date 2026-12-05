@@ -19,9 +19,17 @@ object ContainerManager {
 
     fun state(context: Context): ContainerState {
         val rootfs = rootfsDir(context)
-        val hasShell = File(rootfs, "bin/sh").exists()
-        return if (rootfs.isDirectory && hasShell) ContainerState.READY else ContainerState.NOT_INSTALLED
+        if (!rootfs.isDirectory) return ContainerState.NOT_INSTALLED
+        // Debian 云镜像为 usrmerge 结构：/bin 是指向 /usr/bin 的绝对符号链接，
+        // App 进程跟随绝对链接会落到宿主路径而误判；改用普通文件标记判断
+        val markers = listOf("etc/os-release", "etc/passwd", "usr/bin/sh", "bin/sh")
+        val installed = markers.any { File(rootfs, it).exists() }
+        return if (installed) ContainerState.READY else ContainerState.NOT_INSTALLED
     }
+
+    /** 容器内是否有可用 shell；兼容 usrmerge 布局（/usr/bin/sh）。 */
+    fun shellExists(rootfs: File): Boolean =
+        File(rootfs, "bin/sh").exists() || File(rootfs, "usr/bin/sh").exists()
 
     fun installedDistroId(context: Context): String? {
         val file = File(context.filesDir, DISTRO_FILE)

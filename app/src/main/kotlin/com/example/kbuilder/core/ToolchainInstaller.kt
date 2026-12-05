@@ -34,7 +34,7 @@ class ToolchainInstaller(private val context: Context) {
         onLine: (String) -> Unit,
     ): Result<Unit> = runCatching {
         check(rootfs.isDirectory) { "容器尚未部署" }
-        check(File(rootfs, "bin/sh").exists()) { "容器缺少 /bin/sh" }
+        check(ContainerManager.shellExists(rootfs)) { "容器缺少 shell" }
         check(branches.isNotEmpty()) { "没有选择要安装的内核分支" }
 
         ProcessGuard.cleanStale(rootfs)
