@@ -261,6 +261,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onSaveCustom = viewModel::saveCustomDistro,
                     onInstallToolchain = viewModel::installToolchain,
                     onCancelToolchain = viewModel::cancelToolchainInstall,
+                    onUninstallToolchain = viewModel::uninstallToolchain,
                     onAddSourceGroup = viewModel::addSourceGroup,
                 )
 
