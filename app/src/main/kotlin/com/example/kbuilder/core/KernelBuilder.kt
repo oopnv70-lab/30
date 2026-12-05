@@ -244,6 +244,8 @@ class KernelBuilder(private val context: Context) {
 
     private fun buildScript(target: CompileTarget, options: Options): String {
         val llvm = if (target.usesLlvm) "LLVM=1 LLVM_IAS=1" else ""
+        // 5.10 的 Makefile 里 PYTHON 默认是 python（老写法），新发行版只提供 python3，必须显式覆盖
+        val py = "PYTHON=python3"
         val paholeLabel = "1." + (options.paholeMinimum % 100)
         val toolchain = target.toolchainId?.let { "/root/toolchains/$it" }.orEmpty()
         val sukisuBlock = if (options.integrateSukisu || options.steps.any { it.kind == "sukisu" }) {
@@ -321,7 +323,7 @@ class KernelBuilder(private val context: Context) {
               fi
             fi
             echo "==> 配置 ${'$'}DEFCONFIG"
-            make O=out ARCH=arm64 $llvm ${'$'}DEFCONFIG
+            make O=out ARCH=arm64 $llvm $py ${'$'}DEFCONFIG
             # 6.12+ 的 scripts/gendwarfksyms 链接 -ldw（elfutils libdw），dwarf.h 由 libdw-dev 提供
             if [ ! -f /usr/include/dwarf.h ]; then
               echo "==> 缺少 dwarf.h，尝试自动安装 libdw-dev"
@@ -346,7 +348,7 @@ class KernelBuilder(private val context: Context) {
             $scopeBlocks
             $ltoBlock
             echo "==> 编译 ${options.target.fileName}（-j${options.jobs}）"
-            make O=out ARCH=arm64 $llvm -j${options.jobs} ${options.target.fileName}
+            make O=out ARCH=arm64 $llvm $py -j${options.jobs} ${options.target.fileName}
             echo "BUILD_OK"
         """.trimIndent()
     }

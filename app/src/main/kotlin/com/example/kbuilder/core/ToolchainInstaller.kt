@@ -104,6 +104,10 @@ class ToolchainInstaller(private val context: Context) {
             export TERM=dumb
             export DEBIAN_FRONTEND=noninteractive
             mkdir -p /etc /tmp /dev/pts
+            # 5.10 等老内核脚本调用 python；Alpine 等只提供 python3，补一个软链
+            if ! command -v python >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+              ln -sf "${'$'}(command -v python3)" /usr/local/bin/python
+            fi
             # chroot 不会继承宿主 DNS，不写 resolv.conf 就会解析失败
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\nnameserver 1.1.1.1\n' > /etc/resolv.conf
             # 上次安装被中断时，容器内的 apt/dpkg 进程可能仍在运行并持有锁：先清掉

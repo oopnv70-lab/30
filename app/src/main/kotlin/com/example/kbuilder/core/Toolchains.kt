@@ -29,7 +29,7 @@ object Toolchains {
     private val basePackages = listOf(
         "build-base", "make", "bc", "bison", "flex",
         "openssl-dev", "elfutils-dev", "ncurses-dev", "linux-headers",
-        "python3", "perl", "rsync", "git", "gnupg", "ccache",
+        "python3", "python-is-python3", "perl", "rsync", "git", "gnupg", "ccache",
         "zip", "unzip", "xz", "lz4", "zstd", "cpio", "dtc", "kmod",
         "bash", "coreutils", "findutils", "grep", "sed", "gawk", "tar", "curl", "aria2",
         "ca-certificates",
