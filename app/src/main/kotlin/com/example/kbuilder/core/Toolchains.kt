@@ -47,7 +47,7 @@ object Toolchains {
     fun debianPackages(branch: KernelBranch): List<String> {
         val base = listOf(
             "build-essential", "make", "bc", "bison", "flex",
-            "libssl-dev", "libelf-dev", "libncurses-dev",
+            "libssl-dev", "libelf-dev", "libncurses-dev", "libdwarf-dev",
             "python3", "perl", "rsync", "git", "gnupg", "ccache",
             "zip", "unzip", "xz-utils", "lz4", "zstd", "cpio", "device-tree-compiler", "kmod",
             "coreutils", "findutils", "grep", "sed", "gawk", "tar", "curl", "aria2",
