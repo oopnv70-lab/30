@@ -1,14 +1,31 @@
 package com.example.kbuilder.core
 
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
- * 扫描 kbuild 下已存在但未登记的本地源码目录（排除 aosp，它由 KernelBranch 管理），
- * 返回 (分类, 目录名)。用于把手动放进 kbuild 的厂商源码纳入编译列表。
+ * 扫描可编译的本地源码：
+ * - 私有目录里的源码包：var/kb-archives/<分类>/<目录>.tar.gz（下载产物）
+ * - 旧版解压目录：/data/local/tmp/kbuild/<分类>/<目录>（手动放入或旧数据）
+ * 返回 (分类, 目录名)，排除 aosp（由 KernelBranch 管理）。
  */
 object LocalSourceScanner {
 
-    fun scan(): List<Pair<String, String>> {
+    fun scan(rootfs: File): List<Pair<String, String>> {
+        val fromArchives = runCatching {
+            File(rootfs, "var/kb-archives").listFiles()
+                ?.filter { it.isDirectory }
+                ?.flatMap { groupDir ->
+                    groupDir.listFiles()
+                        ?.filter { it.isFile && it.name.endsWith(".tar.gz") }
+                        ?.map { groupDir.name to it.name.removeSuffix(".tar.gz") }
+                        ?: emptyList()
+                } ?: emptyList()
+        }.getOrDefault(emptyList())
+        return (fromArchives + scanLegacyDirs()).distinct()
+    }
+
+    private fun scanLegacyDirs(): List<Pair<String, String>> {
         val script = """
             for g in ${KbuildPaths.HOST_ROOT}/*/; do
               [ -d "${'$'}g" ] || continue

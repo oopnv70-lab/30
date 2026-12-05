@@ -12,6 +12,10 @@ object KbuildPaths {
     const val HOST_ROOT = "/data/local/tmp/kbuild"
     const val INNER_ROOT = "/root/kbuild"
 
+    /** 编译时临时解压目录（不分级，编译结束无论成败都删除）。 */
+    const val WORK_HOST = "$HOST_ROOT/work"
+    const val WORK_INNER = "$INNER_ROOT/work"
+
     const val SOURCE_AOSP = "aosp"
     const val SOURCE_CUSTOM = "custom"
 

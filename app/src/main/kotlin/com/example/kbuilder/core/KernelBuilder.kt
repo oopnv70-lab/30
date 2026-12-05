@@ -33,14 +33,15 @@ class KernelBuilder(private val context: Context) {
 
     enum class SourceProbe { READY, MISSING, PROBE_FAILED }
 
-    /** 源码准备结果：首次打包快照时不删原目录，避免误删用户手动放入的源码。 */
-    enum class PrepareResult { READY_FROM_ARCHIVE, READY_FIRST_TIME, FAILED }
+    /** 源码准备结果；工作目录统一在编译后删除。 */
+    enum class PrepareResult { READY, FAILED }
 
     @Volatile
     private var process: Process? = null
 
+    /** 编译时的临时源码目录（解压自私有目录的源码包），与来源分类无关。 */
     fun sourceDir(target: CompileTarget): File =
-        File(KbuildPaths.hostDir(target.source, target.dir))
+        File(KbuildPaths.WORK_HOST)
 
     /**
      * 源码压缩包落点：/var/kb-archives/<分类>/<目录>.tar.gz，与源码目录结构同构。
@@ -62,40 +63,81 @@ class KernelBuilder(private val context: Context) {
      * - 无压缩包但有源码：首次使用，把当前源码保存为压缩包
      * - 都没有：失败
      */
+    /**
+     * 编译前准备：把私有目录里的源码包解压到临时工作目录（不保留）。
+     * 兼容旧数据：若没有源码包但旧解压目录存在，先打包成源码包再解压。
+     */
     fun prepareSource(
         rootfs: File,
         target: CompileTarget,
         onLine: (String) -> Unit,
     ): PrepareResult {
-        val innerDir = KbuildPaths.innerDir(target.source, target.dir)
+        val work = KbuildPaths.WORK_INNER
         val arch = archiveInContainer(target)
         val legacy = legacyArchiveInContainer(target)
+        val oldDir = KbuildPaths.innerDir(target.source, target.dir)
         val script = """
             #!/bin/sh
+            set -e
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
             mkdir -p "/var/kb-archives/${target.source}"
-            # 旧版扁平快照迁移到分级目录（仅首次）
             if [ ! -s "$arch" ] && [ -s "$legacy" ]; then
               mv "$legacy" "$arch" && echo "==> 已迁移旧源码快照到分级目录"
             fi
+
+            extract_any() {
+              f="${'$'}1"
+              dest="${'$'}2"
+              MAGIC=${'$'}(head -c 4 "${'$'}f" | od -An -tx1 | tr -d ' \n')
+              case "${'$'}MAGIC" in
+                504b0304*) unzip -o -q "${'$'}f" -d "${'$'}dest" ;;
+                1f8b*) tar -xzf "${'$'}f" -C "${'$'}dest" ;;
+                fd377a58*) tar -xJf "${'$'}f" -C "${'$'}dest" ;;
+                28b52ffd*) tar --zstd -xf "${'$'}f" -C "${'$'}dest" ;;
+                *) tar -xf "${'$'}f" -C "${'$'}dest" ;;
+              esac
+            }
+
+            lift_makefile() {
+              d=${'$'}(find . -maxdepth 5 -name Makefile \
+                -not -path '*/Documentation/*' -not -path '*/tools/*' \
+                -not -path '*/external/*' -not -path '*/vendor/*' | head -n1 | xargs -r dirname)
+              if [ -n "${'$'}d" ] && [ "${'$'}d" != "." ]; then
+                for f in "${'$'}d"/* "${'$'}d"/.[!.]*; do [ -e "${'$'}f" ] && mv "${'$'}f" .; done
+                rm -rf "${'$'}d"
+              fi
+            }
+
+            rm -rf "$work"
+            mkdir -p "$work"
             if [ -s "$arch" ]; then
-              echo "==> 使用已保存的源码包，重建干净工作目录"
-              find "$innerDir" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
-              tar -xzf "$arch" -C "$innerDir" || { echo "错误：源码包解压失败"; exit 1; }
-            elif [ -f "$innerDir/Makefile" ] || [ -f "$innerDir/kernel/Makefile" ]; then
-              echo "==> 首次使用：正在保存源码快照（体积较大，耗时数分钟）"
-              tar -czf "$arch" -C "$innerDir" . || { echo "错误：源码打包失败"; exit 1; }
-              echo "==> 源码快照已保存，后续编译都从干净副本开始"
+              echo "==> 解压源码包到临时目录"
+              extract_any "$arch" "$work"
+            elif [ -f "$oldDir/Makefile" ] || [ -f "$oldDir/kernel/Makefile" ]; then
+              echo "==> 迁移旧源码目录：打包为源码包"
+              tar -czf "$arch" -C "$oldDir" .
+              extract_any "$arch" "$work"
             else
-              echo "错误：没有可用的源码，也没有已保存的源码快照"
+              echo "错误：没有源码包，也没有旧源码目录"
               exit 3
             fi
+            cd "$work"
+            if [ ! -f ./Makefile ]; then
+              for sub in kernel common linux; do
+                if [ -f "./${'$'}sub/Makefile" ]; then
+                  echo "==> 内核源码位于 ${'$'}sub/，上移到根目录"
+                  for f in "./${'$'}sub"/* "./${'$'}sub"/.[!.]*; do [ -e "${'$'}f" ] && mv "${'$'}f" .; done
+                  rm -rf "${'$'}sub" external vendor
+                  break
+                fi
+              done
+            fi
+            if [ ! -f ./Makefile ]; then lift_makefile; fi
+            [ -f ./Makefile ] || { echo "错误：解压后未找到 Makefile"; exit 1; }
             echo "PREPARE_OK"
         """.trimIndent()
-        val (exit, lines) = execute(rootfs, target, script, onLine)
-        if (exit != 0) return PrepareResult.FAILED
-        val createdSnapshot = lines.any { it.contains("首次使用") }
-        return if (createdSnapshot) PrepareResult.READY_FIRST_TIME else PrepareResult.READY_FROM_ARCHIVE
+        val (exit, _) = execute(rootfs, target, script, onLine)
+        return if (exit == 0) PrepareResult.READY else PrepareResult.FAILED
     }
 
     /**
@@ -124,7 +166,7 @@ class KernelBuilder(private val context: Context) {
             appendLine("#!/bin/sh")
             appendLine("set -e")
             appendLine("export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
-            appendLine("cd \"${KbuildPaths.innerDir(target.source, target.dir)}\"")
+            appendLine("cd \"${KbuildPaths.WORK_INNER}\"")
             appendLine("if [ ! -f Makefile ] && [ -f kernel/Makefile ]; then cd kernel; fi")
             runnable.forEach { step ->
                 appendLine("echo \"==> 打包后步骤：${step.label}\"")
@@ -135,32 +177,45 @@ class KernelBuilder(private val context: Context) {
         return exit == 0
     }
 
-    /** 一键删除某源码：工作目录 + 源码快照（含旧版扁平包）。 */
+    /** 一键删除源码：私有目录里的源码包 + 旧解压目录 + 临时工作目录。 */
     fun deleteSource(rootfs: File, target: CompileTarget) {
-        val hostDir = KbuildPaths.hostDir(target.source, target.dir)
-        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(target.source, target.dir)}"
+        val oldDir = KbuildPaths.hostDir(target.source, target.dir)
         runCatching {
-            ProcessBuilder(
-                "su", "-c",
-                "umount '$bindDir' >/dev/null 2>&1 || true; rm -rf '$hostDir'",
-            ).start().waitFor(60, TimeUnit.SECONDS)
+            ProcessBuilder("su", "-c", "rm -rf '$oldDir'").start().waitFor(60, TimeUnit.SECONDS)
         }
         runCatching {
             File(rootfs, "var/kb-archives/${target.source}/${target.dir}.tar.gz").delete()
             File(rootfs, "var/kb-archives/${target.source}-${target.dir}.tar.gz").delete()
+            File(KbuildPaths.WORK_HOST).deleteRecursively()
         }
     }
 
-    /** 编译结束后删除工作目录（保留压缩包），下次从干净副本重建。 */
+    /** 编译结束（无论成败）删除临时工作目录；私有目录里的源码包保留。 */
     fun cleanupSource(rootfs: File, target: CompileTarget) {
-        val hostDir = KbuildPaths.hostDir(target.source, target.dir)
-        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(target.source, target.dir)}"
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.WORK_INNER}"
         runCatching {
             ProcessBuilder(
                 "su", "-c",
-                "umount '$bindDir' >/dev/null 2>&1 || true; rm -rf '$hostDir'",
-            ).start().waitFor(30, TimeUnit.SECONDS)
+                "umount '$bindDir' >/dev/null 2>&1 || true; rm -rf '${KbuildPaths.WORK_HOST}'",
+            ).start().waitFor(60, TimeUnit.SECONDS)
         }
+    }
+
+    /** 读取临时工作目录的源码版本（编译前解压后调用），返回如 "6.12.58"。 */
+    fun detectVersion(): String? {
+        val base = KbuildPaths.WORK_HOST
+        val cmd = "BASE=\"$base\"; MF=\"\$BASE/Makefile\"; " +
+            "[ -f \"\$MF\" ] || MF=\"\$BASE/kernel/Makefile\"; " +
+            "awk '/^VERSION[ ]*=/{v=\$3} /^PATCHLEVEL[ ]*=/{p=\$3} " +
+            "/^SUBLEVEL[ ]*=/{s=\$3} END{if(v!=\"\")print v\".\"p\".\"s}' \"\$MF\" 2>/dev/null"
+        return runCatching {
+            val process = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                return null
+            }
+            process.inputStream.bufferedReader().readText().trim().ifBlank { null }
+        }.getOrNull()
     }
 
     /** 读取源码根 Makefile 的 VERSION/PATCHLEVEL/SUBLEVEL，返回如 "6.6.30"。 */
@@ -246,7 +301,7 @@ class KernelBuilder(private val context: Context) {
             #!/bin/sh
             set -e
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-            cd "${KbuildPaths.innerDir(target.source, target.dir)}"
+            cd "${KbuildPaths.WORK_INNER}"
             if [ ! -f Makefile ] && [ -f kernel/Makefile ]; then
               cd kernel
             fi
@@ -271,7 +326,7 @@ class KernelBuilder(private val context: Context) {
         check(options.defconfig.isNotBlank()) { "请选择或填写 defconfig" }
         check(rootfs.isDirectory) { "容器尚未部署" }
         check(ContainerManager.shellExists(rootfs)) { "容器缺少 shell" }
-        check(sourceDir(target).isDirectory) { "源码尚未下载" }
+        check(sourceDir(target).isDirectory) { "源码尚未解压，请先准备源码" }
 
         val hook = options.hookScript?.takeIf { it.isFile }
         if (hook != null) {
@@ -289,7 +344,15 @@ class KernelBuilder(private val context: Context) {
 
         ProcessGuard.cleanStale(rootfs)
 
-        val (exit, lines) = execute(rootfs, target, buildScript(target, options), onLine)
+        // 按解压出来的源码版本匹配工具链与 pahole 要求，而不是依赖来源标签
+        val version = detectVersion()
+        val branch = version?.let { v ->
+            KernelBranch.entries.firstOrNull { v == it.id || v.startsWith("${it.id}.") }
+        }
+        val toolchainId = branch?.id ?: target.toolchainId
+        val paholeMin = branch?.let { Toolchains.paholeMinimum(it) } ?: options.paholeMinimum
+
+        val (exit, lines) = execute(rootfs, target, buildScript(target, options, toolchainId, paholeMin), onLine)
 
         ProcessGuard.cleanStale(rootfs)
         // 完整日志落盘，放到外部私有目录，便于用户用文件管理器取出
@@ -306,12 +369,17 @@ class KernelBuilder(private val context: Context) {
         Outcome(lines.joinToString("\n"), artifact)
     }
 
-    private fun buildScript(target: CompileTarget, options: Options): String {
+    private fun buildScript(
+        target: CompileTarget,
+        options: Options,
+        toolchainId: String?,
+        paholeMinimum: Int,
+    ): String {
         val llvm = if (target.usesLlvm) "LLVM=1 LLVM_IAS=1" else ""
         // 5.10 的 Makefile 里 PYTHON 默认是 python（老写法），新发行版只提供 python3，必须显式覆盖
         val py = "PYTHON=python3"
-        val paholeLabel = "1." + (options.paholeMinimum % 100)
-        val toolchain = target.toolchainId?.let { "/root/toolchains/$it" }.orEmpty()
+        val paholeLabel = "1." + (paholeMinimum % 100)
+        val toolchain = toolchainId?.let { "/root/toolchains/$it" }.orEmpty()
         val sukisuBlock = if (options.steps.any { it.kind == "sukisu" }) {
             """
             |# 集成 SukiSU Nova（KernelSU 分支）：链接到 drivers/kernelsu 并启用 CONFIG_KSU
@@ -460,7 +528,7 @@ class KernelBuilder(private val context: Context) {
               exit 1
             fi
             PAHOLE_VER=${'$'}(pahole --version 2>/dev/null | sed -E 's/v([0-9]+)\.([0-9]+).*/\1\2/')
-            if [ "${'$'}{PAHOLE_VER:-0}" -lt ${options.paholeMinimum} ]; then
+            if [ "${'$'}{PAHOLE_VER:-0}" -lt $paholeMinimum ]; then
               echo "错误：pahole 版本不足（当前 ${'$'}{PAHOLE_VER:-未知}，需要 ${paholeLabel} 或更高）"
               echo "请在设置页重新安装本分支的编译工具后再编译"
               exit 1
@@ -508,8 +576,8 @@ class KernelBuilder(private val context: Context) {
     }
 
     private fun outerScript(rootfs: File, target: CompileTarget): String {
-        val hostDir = KbuildPaths.hostDir(target.source, target.dir)
-        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(target.source, target.dir)}"
+        val hostDir = KbuildPaths.WORK_HOST
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.WORK_INNER}"
         return """
             #!/bin/sh
             ROOTFS='${rootfs.absolutePath}'

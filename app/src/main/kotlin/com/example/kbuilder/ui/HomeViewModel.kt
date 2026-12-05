@@ -181,7 +181,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 .toSet()
             // 源码就绪以磁盘为准（App 重启/状态重置都不影响），无 root 时无法探测
             // 扫描 kbuild 下已存在但未登记的本地源码，纳入编译列表
-            val locals = if (device.hasRoot) LocalSourceScanner.scan() else emptyList()
+            val locals = if (device.hasRoot) LocalSourceScanner.scan(rootfs) else emptyList()
             val steps = BuildSteps.load(getApplication())
             val customs = CustomSource.load(getApplication()).toMutableList()
             locals.forEach { (group, name) ->
@@ -558,12 +558,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val target = source.toTarget()
             result.fold(
                 onSuccess = {
-                    val detected = KernelBuilder(app).detectVersion(source.toTarget())
-                    if (detected != null) {
-                        CustomSource.save(app, source.copy(version = detected))
-                    }
+                    // 源码以压缩包形式保存，版本在编译前解压时检测
                     val customs = CustomSource.load(app)
-                    val finalTarget = source.copy(version = detected).toTarget()
+                    val finalTarget = source.toTarget()
                     _state.update {
                         it.copy(
                             customSources = customs,
@@ -1177,20 +1174,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             } finally {
-                if (prepared == KernelBuilder.PrepareResult.READY_FROM_ARCHIVE) {
-                    // 本次由快照解压而来，编译后删除工作目录；快照保留，下次重新解压
-                    instance.cleanupSource(buildRootfs, current.compileTarget)
-                    _state.update {
-                        it.copy(
-                            buildArtifact = null,
-                            buildLog = it.buildLog + "\n已清理工作目录（源码快照保留，产物在刷机包内）",
-                        )
-                    }
-                } else {
-                    // 首次生成快照：保留用户原有源码目录，不清空
-                    _state.update {
-                        it.copy(buildLog = it.buildLog + "\n本次为首次编译，已保留源码目录")
-                    }
+                // 无论成功失败都删除临时工作目录；私有目录里的源码包保留
+                instance.cleanupSource(buildRootfs, current.compileTarget)
+                _state.update {
+                    it.copy(
+                        buildArtifact = null,
+                        buildLog = it.buildLog + "\n已清理临时工作目录（源码包保留，产物在刷机包内）",
+                    )
                 }
             }
         }
