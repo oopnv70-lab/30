@@ -74,6 +74,13 @@ fun ImportsPage(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        state.stepMessage?.let { message ->
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
 
         state.buildSteps.forEachIndexed { index, step ->
             val dragging = dragId == step.id

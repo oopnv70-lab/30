@@ -96,6 +96,7 @@ data class HomeUiState(
     val terminalOutput: String = "",
     val terminalRunning: Boolean = false,
     val buildSteps: List<BuildStep> = emptyList(),
+    val stepMessage: String? = null,
     val hookScriptPath: String? = null,
     val hookScriptName: String? = null,
     val building: Boolean = false,
@@ -695,16 +696,22 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             runCatching {
                 val dir = File(ctx.filesDir, "step-scripts").apply { mkdirs() }
                 val file = File(dir, "$stepId.sh")
-                ctx.contentResolver.openInputStream(uri)?.use { input ->
-                    file.outputStream().use { input.copyTo(it) }
-                } ?: error("无法读取所选文件")
-                val text = file.readText()
-                check(text.lineSequence().firstOrNull()?.startsWith("#!") == true) {
-                    "脚本缺少 shebang"
+                val raw = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("无法读取所选文件")
+                // 自动规范化：现成脚本往往没有规范标记，这里补上 shebang 与 KBUILD-HOOK
+                val lines = raw.toString(Charsets.UTF_8)
+                    .replace("\r\n", "\n")
+                    .replace("\r", "\n")
+                    .lines()
+                    .toMutableList()
+                if (lines.firstOrNull()?.startsWith("#!") != true) {
+                    lines.add(0, "#!/bin/sh")
                 }
-                check(text.contains("KBUILD-HOOK:")) {
-                    "脚本缺少规范标记 # KBUILD-HOOK: v1"
+                if (lines.none { it.contains("KBUILD-HOOK:") }) {
+                    val insertAt = if (lines.first().startsWith("#!")) 1 else 0
+                    lines.add(insertAt, "# KBUILD-HOOK: v1")
                 }
+                file.writeText(lines.joinToString("\n"))
                 file
             }.fold(
                 onSuccess = { file ->
@@ -713,13 +720,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     BuildSteps.save(ctx, steps)
                     _state.update {
-                        it.copy(buildSteps = steps, buildLog = it.buildLog + "\n已导入步骤脚本")
+                        it.copy(buildSteps = steps, stepMessage = "已导入：${file.name}")
                     }
                 },
                 onFailure = { error ->
-                    _state.update {
-                        it.copy(buildLog = it.buildLog + "\n导入步骤脚本失败：${error.message}")
-                    }
+                    _state.update { it.copy(stepMessage = "导入失败：${error.message}") }
                 },
             )
         }
