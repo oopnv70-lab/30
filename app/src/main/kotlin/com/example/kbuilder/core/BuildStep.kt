@@ -68,13 +68,38 @@ object BuildSteps {
             }
         }
         if (parsed.isEmpty()) return default()
-        // 旧数据可能没有固定卡：编译卡补末尾，打包卡补在编译卡之后
-        val withCompile = if (parsed.any { it.isCompile }) parsed else parsed + compileStep
-        if (withCompile.any { it.isAk3 }) return withCompile
-        val ci = withCompile.indexOfFirst { it.isCompile }
-        return withCompile.toMutableList().apply {
-            add((ci + 1).coerceIn(0, size), ak3Step)
+        return normalize(parsed)
+    }
+
+    /**
+     * 规范化固定卡：编译卡与打包卡唯一、不可删除、不可改名，缺失时补回。
+     * 旧数据里打包卡可能被写成可删除，或被重复添加过，这里统一纠正。
+     */
+    fun normalize(steps: List<BuildStep>): List<BuildStep> {
+        val result = mutableListOf<BuildStep>()
+        var compileSeen = false
+        var ak3Seen = false
+        steps.forEach { step ->
+            when {
+                step.isCompile && !compileSeen -> {
+                    compileSeen = true
+                    result.add(step.copy(label = compileStep.label, movable = true, removable = false))
+                }
+                step.isCompile -> Unit
+                step.isAk3 && !ak3Seen -> {
+                    ak3Seen = true
+                    result.add(step.copy(label = ak3Step.label, movable = true, removable = false))
+                }
+                step.isAk3 -> Unit
+                else -> result.add(step)
+            }
         }
+        if (!compileSeen) result.add(compileStep)
+        if (!ak3Seen) {
+            val ci = result.indexOfFirst { it.isCompile }
+            result.add((ci + 1).coerceIn(0, result.size), ak3Step)
+        }
+        return result
     }
 
     fun save(context: Context, steps: List<BuildStep>) {

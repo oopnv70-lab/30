@@ -772,8 +772,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun removeBuildStep(id: String) {
+        val current = _state.value.buildSteps
+        val target = current.firstOrNull { it.id == id } ?: return
+        if (!target.removable) {
+            _state.update { it.copy(stepMessage = "${target.label} 为固定卡片，不可删除") }
+            return
+        }
         val ctx = getApplication<Application>()
-        val steps = _state.value.buildSteps.filter { !it.removable || it.id != id }
+        val steps = current.filter { it.id != id }
         BuildSteps.save(ctx, steps)
         runCatching { File(ctx.filesDir, "step-scripts/$id.sh").delete() }
         _state.update { it.copy(buildSteps = steps) }
@@ -829,13 +835,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun applyBuildPreset(id: String) {
         val preset = _state.value.buildPresets.firstOrNull { it.id == id } ?: return
         val ctx = getApplication<Application>()
-        // 旧预设可能缺固定卡：编译卡补末尾，打包卡补在编译卡之后
-        val steps = preset.steps.toMutableList()
-        if (steps.none { it.isCompile }) steps.add(BuildSteps.compileStep)
-        if (steps.none { it.isAk3 }) {
-            val ci = steps.indexOfFirst { it.isCompile }
-            steps.add((ci + 1).coerceIn(0, steps.size), BuildSteps.ak3Step)
-        }
+        // 固定卡唯一、不可删；旧预设缺卡或重复时统一纠正
+        val steps = BuildSteps.normalize(preset.steps)
         BuildSteps.save(ctx, steps)
         _state.update {
             it.copy(
