@@ -21,6 +21,7 @@ import com.example.kbuilder.core.DeviceSnapshot
 import com.example.kbuilder.core.Distro
 import com.example.kbuilder.core.Distros
 import com.example.kbuilder.core.KernelPackagePacker
+import com.example.kbuilder.core.LocalSourceScanner
 import com.example.kbuilder.core.MirrorSpeedTester
 import com.example.kbuilder.core.PermissionsHelper
 import com.example.kbuilder.core.PRootLauncher
@@ -159,7 +160,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 .map { it.id }
                 .toSet()
             // 源码就绪以磁盘为准（App 重启/状态重置都不影响），无 root 时无法探测
-            val customs = CustomSource.load(getApplication()).map { source ->
+            // 扫描 kbuild 下已存在但未登记的本地源码，纳入编译列表
+            val locals = if (device.hasRoot) LocalSourceScanner.scan() else emptyList()
+            val customs = CustomSource.load(getApplication()).toMutableList()
+            locals.forEach { (group, name) ->
+                if (customs.none { it.group == group && it.name == name }) {
+                    val src = CustomSource(name, "", "", "local", group)
+                    val version = KernelBuilder(getApplication()).detectVersion(src.toTarget())
+                    val withVersion = src.copy(version = version)
+                    CustomSource.save(getApplication(), withVersion)
+                    customs += withVersion
+                }
+            }
+            val resolved = customs.map { source ->
                 if (source.version == null) {
                     val detected = KernelBuilder(getApplication()).detectVersion(source.toTarget())
                     if (detected != null) {
@@ -172,7 +185,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     source
                 }
             }
-            val targets = targetsFor(customs)
+            val targets = targetsFor(resolved)
             val groups = SourceGroups.all(getApplication())
             val scanned = if (device.hasRoot) SourceGroups.scan(getApplication()) else emptyList()
             val allGroups = (groups + scanned.map { SourceGroup(it, it) }).distinctBy { it.id }
@@ -197,7 +210,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     installedBranches = installed,
                     readyTargets = readySources,
                     targets = targets,
-                    customSources = customs,
+                    customSources = resolved,
                     sourceGroups = allGroups,
                     kernelDownloaded = readySources.contains("aosp:${branch.id}"),
                     downloadFamily = it.toolchainBranch.family,
