@@ -156,8 +156,9 @@ class KernelBuilder(private val context: Context) {
         val (exit, lines) = execute(rootfs, target, buildScript(target, options), onLine)
 
         ProcessGuard.cleanStale(rootfs)
-        // 完整日志落盘，避免界面日志上限截断后无法定位错误
-        val logFile = File(context.filesDir, "build-log.txt")
+        // 完整日志落盘，放到外部私有目录，便于用户用文件管理器取出
+        val logDir = context.getExternalFilesDir(null) ?: context.filesDir
+        val logFile = File(logDir, "build-log.txt")
         runCatching { logFile.writeText(lines.joinToString("\n")) }
         check(exit == 0) { "编译退出码 $exit（完整日志：${logFile.absolutePath}）" }
 
