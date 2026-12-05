@@ -38,9 +38,12 @@ class KernelBuilder(private val context: Context) {
 
     /** 读取源码根 Makefile 的 VERSION/PATCHLEVEL/SUBLEVEL，返回如 "6.6.30"。 */
     fun detectVersion(target: CompileTarget): String? {
-        val makefile = "${KbuildPaths.hostDir(target.source, target.dir)}/Makefile"
-        val cmd = "awk '/^VERSION[ ]*=/{v=\$3} /^PATCHLEVEL[ ]*=/{p=\$3} " +
-            "/^SUBLEVEL[ ]*=/{s=\$3} END{if(v!=\"\")print v\".\"p\".\"s}' \"$makefile\" 2>/dev/null"
+        val base = KbuildPaths.hostDir(target.source, target.dir)
+        // AOSP 风格包内核在 kernel/ 子目录；依次尝试
+        val cmd = "BASE=\"$base\"; MF=\"\$BASE/Makefile\"; " +
+            "[ -f \"\$MF\" ] || MF=\"\$BASE/kernel/Makefile\"; " +
+            "awk '/^VERSION[ ]*=/{v=\$3} /^PATCHLEVEL[ ]*=/{p=\$3} " +
+            "/^SUBLEVEL[ ]*=/{s=\$3} END{if(v!=\"\")print v\".\"p\".\"s}' \"\$MF\" 2>/dev/null"
         return runCatching {
             val process = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
             if (!process.waitFor(10, TimeUnit.SECONDS)) {
