@@ -106,6 +106,12 @@ class ToolchainInstaller(private val context: Context) {
             mkdir -p /etc /tmp /dev/pts
             # chroot 不会继承宿主 DNS，不写 resolv.conf 就会解析失败
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\nnameserver 1.1.1.1\n' > /etc/resolv.conf
+            # 上次安装被中断时，容器内的 apt/dpkg 进程可能仍在运行并持有锁：先清掉
+            pkill -f 'apt-get' >/dev/null 2>&1 || true
+            pkill -f 'dpkg' >/dev/null 2>&1 || true
+            sleep 1
+            rm -f /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock \
+              /var/cache/apt/archives/lock /var/lib/apt/lists/lock 2>/dev/null || true
             if command -v dpkg >/dev/null 2>&1; then
               dpkg --configure -a >/dev/null 2>&1 || true
             fi
