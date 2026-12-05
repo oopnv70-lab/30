@@ -775,7 +775,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     /** 编译前：清理第三方后台应用、提升本进程优先级、加入 Doze 白名单（均需 root）。 */
     private fun prepareForBuild(context: Context, onLine: (String) -> Unit) {
-        val pid = Process.myPid()
+        val pid = android.os.Process.myPid()
         val pkg = context.packageName
         val cmd = buildString {
             append("am kill-all >/dev/null 2>&1; ")
@@ -791,7 +791,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun releaseBuildGuards() {
-        val pid = Process.myPid()
+        val pid = android.os.Process.myPid()
         runCatching {
             ProcessBuilder("su", "-c", "echo 0 > /proc/$pid/oom_score_adj 2>/dev/null || true")
                 .start()

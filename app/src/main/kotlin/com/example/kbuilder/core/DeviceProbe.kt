@@ -20,8 +20,13 @@ data class DeviceSnapshot(
 object DeviceProbe {
 
     /** 设备总内存（字节）；取不到时返回 0。 */
-    fun totalRamBytes(context: Context): Long =
-        context.getSystemService(ActivityManager::class.java)?.memoryInfo?.totalMem ?: 0L
+    fun totalRamBytes(context: Context): Long {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            ?: return 0L
+        val info = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(info)
+        return info.totalMem
+    }
 
     fun snapshot(): DeviceSnapshot = DeviceSnapshot(
         model = Build.MODEL ?: "unknown",
