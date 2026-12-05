@@ -72,9 +72,10 @@ class KernelBuilder(private val context: Context) {
      * 授权弹窗没点完会超时——按探测失败算，不能把存在的源码误判成不存在。
      */
     fun probeSource(target: CompileTarget): SourceProbe = try {
+        val base = KbuildPaths.hostDir(target.source, target.dir)
         val process = ProcessBuilder(
             "su", "-c",
-            "test -f '${KbuildPaths.hostDir(target.source, target.dir)}/Makefile'",
+            "if [ -f '$base/Makefile' ] || [ -f '$base/kernel/Makefile' ]; then exit 0; else exit 1; fi",
         ).start()
         if (!process.waitFor(10, TimeUnit.SECONDS)) {
             process.destroyForcibly()
@@ -92,7 +93,8 @@ class KernelBuilder(private val context: Context) {
     fun readyTargets(targets: List<CompileTarget>): Set<String> {
         if (targets.isEmpty()) return emptySet()
         val checks = targets.joinToString(" ") { target ->
-            "test -f '${KbuildPaths.hostDir(target.source, target.dir)}/Makefile' && echo '${target.id}';"
+            val d = KbuildPaths.hostDir(target.source, target.dir)
+            "{ [ -f '$d/Makefile' ] || [ -f '$d/kernel/Makefile' ]; } && echo '${target.id}';"
         }
         return runCatching {
             val process = ProcessBuilder("su", "-c", checks)
@@ -116,6 +118,9 @@ class KernelBuilder(private val context: Context) {
             set -e
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
             cd "${KbuildPaths.innerDir(target.source, target.dir)}"
+            if [ ! -f Makefile ] && [ -f kernel/Makefile ]; then
+              cd kernel
+            fi
             ls arch/arm64/configs/*_defconfig 2>/dev/null || true
         """.trimIndent()
 
@@ -153,8 +158,11 @@ class KernelBuilder(private val context: Context) {
         ProcessGuard.cleanStale(rootfs)
         check(exit == 0) { "编译退出码 $exit" }
 
-        val artifact = File(sourceDir(target), "out/arch/arm64/boot/${options.target.fileName}")
-        check(artifact.exists()) { "编译结束但找不到产物：${artifact.absolutePath}" }
+        val artifact = listOf(
+            File(sourceDir(target), "out/arch/arm64/boot/${options.target.fileName}"),
+            File(sourceDir(target), "kernel/out/arch/arm64/boot/${options.target.fileName}"),
+        ).firstOrNull { it.exists() }
+            ?: error("编译结束但找不到产物：${options.target.fileName}")
         Outcome(lines.joinToString("\n"), artifact)
     }
 
@@ -210,6 +218,10 @@ class KernelBuilder(private val context: Context) {
             mkdir -p /etc
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\n' > /etc/resolv.conf
             cd "${KbuildPaths.innerDir(target.source, target.dir)}"
+            if [ ! -f Makefile ] && [ -f kernel/Makefile ]; then
+              echo "==> 内核源码位于 kernel/ 子目录"
+              cd kernel
+            fi
             mkdir -p out
             DEFCONFIG=${options.defconfig}
             if [ ! -f "arch/arm64/configs/${'$'}DEFCONFIG" ]; then
