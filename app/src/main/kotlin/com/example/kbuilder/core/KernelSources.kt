@@ -30,12 +30,6 @@ object KernelSources {
             note = "国内镜像，同步 AOSP，仅支持 git clone",
         ),
         KernelMirror(
-            id = "ustc",
-            name = "中科大",
-            baseUrl = "https://mirrors.ustc.edu.cn/aosp/kernel/common",
-            note = "国内镜像，每日同步，仅支持 git clone",
-        ),
-        KernelMirror(
             id = "github",
             name = "GitHub 镜像",
             baseUrl = "https://github.com/aosp-mirror/kernel_common",

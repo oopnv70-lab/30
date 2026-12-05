@@ -22,6 +22,7 @@ enum class KernelBranch(
     K6_1("6.1", "6.1", KernelFamily.FAMILY_6, true, true),
     K6_6("6.6", "6.6", KernelFamily.FAMILY_6, true, true),
     K6_12("6.12", "6.12", KernelFamily.FAMILY_6, true, true),
+    K6_18("6.18", "6.18", KernelFamily.FAMILY_6, true, true),
 }
 
 object Toolchains {
@@ -63,6 +64,7 @@ object Toolchains {
         KernelBranch.K6_1 -> "android14-6.1"
         KernelBranch.K6_6 -> "android15-6.6"
         KernelBranch.K6_12 -> "android16-6.12"
+        KernelBranch.K6_18 -> "android17-6.18"
     }
 
     fun branchesOf(family: KernelFamily): List<KernelBranch> =
@@ -74,7 +76,7 @@ object Toolchains {
      * 6.1/6.6/5.x 用发行版自带的 1.25 即可（pahole-flags.sh 只用到 ≥125 分支）。
      */
     fun paholeMinimum(branch: KernelBranch): Int = when (branch) {
-        KernelBranch.K6_12 -> 126
+        KernelBranch.K6_12, KernelBranch.K6_18 -> 126
         else -> 125
     }
 }
