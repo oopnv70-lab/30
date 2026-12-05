@@ -34,11 +34,70 @@ class KernelBuilder(private val context: Context) {
 
     enum class SourceProbe { READY, MISSING, PROBE_FAILED }
 
+    /** 源码准备结果：首次打包快照时不删原目录，避免误删用户手动放入的源码。 */
+    enum class PrepareResult { READY_FROM_ARCHIVE, READY_FIRST_TIME, FAILED }
+
     @Volatile
     private var process: Process? = null
 
     fun sourceDir(target: CompileTarget): File =
         File(KbuildPaths.hostDir(target.source, target.dir))
+
+    /** 源码压缩包落点：放在容器内独立目录，不随工作目录一起被删除。 */
+    fun sourceArchive(rootfs: File, target: CompileTarget): File =
+        File(rootfs, "var/kb-archives/${target.source}-${target.dir}.tar.gz")
+
+    private fun archiveInContainer(target: CompileTarget): String =
+        "/var/kb-archives/${target.source}-${target.dir}.tar.gz"
+
+    /**
+     * 编译前准备干净源码，避免二次编译时 out/、已打补丁、改过的配置互相污染：
+     * - 已有压缩包：清空工作目录后重新解压
+     * - 无压缩包但有源码：首次使用，把当前源码保存为压缩包
+     * - 都没有：失败
+     */
+    fun prepareSource(
+        rootfs: File,
+        target: CompileTarget,
+        onLine: (String) -> Unit,
+    ): PrepareResult {
+        val innerDir = KbuildPaths.innerDir(target.source, target.dir)
+        val arch = archiveInContainer(target)
+        val script = """
+            #!/bin/sh
+            export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            mkdir -p /var/kb-archives
+            if [ -s "$arch" ]; then
+              echo "==> 使用已保存的源码包，重建干净工作目录"
+              find "$innerDir" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
+              tar -xzf "$arch" -C "$innerDir" || { echo "错误：源码包解压失败"; exit 1; }
+            elif [ -f "$innerDir/Makefile" ] || [ -f "$innerDir/kernel/Makefile" ]; then
+              echo "==> 首次使用：正在保存源码快照（体积较大，耗时数分钟）"
+              tar -czf "$arch" -C "$innerDir" . || { echo "错误：源码打包失败"; exit 1; }
+              echo "==> 源码快照已保存，后续编译都从干净副本开始"
+            else
+              echo "错误：没有可用的源码，也没有已保存的源码快照"
+              exit 3
+            fi
+            echo "PREPARE_OK"
+        """.trimIndent()
+        val (exit, lines) = execute(rootfs, target, script, onLine)
+        if (exit != 0) return PrepareResult.FAILED
+        val createdSnapshot = lines.any { it.contains("首次使用") }
+        return if (createdSnapshot) PrepareResult.READY_FIRST_TIME else PrepareResult.READY_FROM_ARCHIVE
+    }
+
+    /** 编译结束后删除工作目录（保留压缩包），下次从干净副本重建。 */
+    fun cleanupSource(rootfs: File, target: CompileTarget) {
+        val hostDir = KbuildPaths.hostDir(target.source, target.dir)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(target.source, target.dir)}"
+        runCatching {
+            ProcessBuilder(
+                "su", "-c",
+                "umount '$bindDir' >/dev/null 2>&1 || true; rm -rf '$hostDir'",
+            ).start().waitFor(30, TimeUnit.SECONDS)
+        }
+    }
 
     /** 读取源码根 Makefile 的 VERSION/PATCHLEVEL/SUBLEVEL，返回如 "6.6.30"。 */
     fun detectVersion(target: CompileTarget): String? {
@@ -75,11 +134,12 @@ class KernelBuilder(private val context: Context) {
      * 源码就绪判定：根目录有 Makefile。App 进程无权读 /data/local/tmp，必须走 root。
      * 授权弹窗没点完会超时——按探测失败算，不能把存在的源码误判成不存在。
      */
-    fun probeSource(target: CompileTarget): SourceProbe = try {
+    fun probeSource(rootfs: File, target: CompileTarget): SourceProbe = try {
         val base = KbuildPaths.hostDir(target.source, target.dir)
+        val arch = sourceArchive(rootfs, target).absolutePath
         val process = ProcessBuilder(
             "su", "-c",
-            "if [ -f '$base/Makefile' ] || [ -f '$base/kernel/Makefile' ]; then exit 0; else exit 1; fi",
+            "if [ -f '$arch' ] || [ -f '$base/Makefile' ] || [ -f '$base/kernel/Makefile' ]; then exit 0; else exit 1; fi",
         ).start()
         if (!process.waitFor(10, TimeUnit.SECONDS)) {
             process.destroyForcibly()
@@ -94,11 +154,12 @@ class KernelBuilder(private val context: Context) {
     }
 
     /** 一条 root 命令批量探测全部目标，返回源码已就绪的目标 id 集合。 */
-    fun readyTargets(targets: List<CompileTarget>): Set<String> {
+    fun readyTargets(rootfs: File, targets: List<CompileTarget>): Set<String> {
         if (targets.isEmpty()) return emptySet()
         val checks = targets.joinToString(" ") { target ->
             val d = KbuildPaths.hostDir(target.source, target.dir)
-            "{ [ -f '$d/Makefile' ] || [ -f '$d/kernel/Makefile' ]; } && echo '${target.id}';"
+            val a = sourceArchive(rootfs, target).absolutePath
+            "{ [ -f '$a' ] || [ -f '$d/Makefile' ] || [ -f '$d/kernel/Makefile' ]; } && echo '${target.id}';"
         }
         return runCatching {
             val process = ProcessBuilder("su", "-c", checks)

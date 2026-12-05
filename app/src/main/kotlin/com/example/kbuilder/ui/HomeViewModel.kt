@@ -208,7 +208,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val scanned = if (device.hasRoot) SourceGroups.scan(getApplication()) else emptyList()
             val allGroups = (groups + scanned.map { SourceGroup(it, it) }).distinctBy { it.id }
             val readySources = if (device.hasRoot) {
-                KernelBuilder(getApplication()).readyTargets(targets)
+                KernelBuilder(getApplication()).readyTargets(
+                    ContainerManager.rootfsDir(getApplication()),
+                    targets,
+                )
             } else {
                 emptySet()
             }
@@ -606,7 +609,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             val builder = KernelBuilder(app)
-            when (builder.probeSource(current.compileTarget)) {
+            when (builder.probeSource(ContainerManager.rootfsDir(app), current.compileTarget)) {
                 KernelBuilder.SourceProbe.MISSING -> {
                     _state.update {
                         it.copy(buildLog = "未找到 ${current.compileTarget.label} 的源码，请先在下载页获取")
@@ -919,7 +922,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             prepareForBuild(app) { line ->
                 _state.update { it.copy(buildLog = (it.buildLog + "\n" + line).takeLast(200000)) }
             }
-            when (instance.probeSource(current.compileTarget)) {
+            val buildRootfs = ContainerManager.rootfsDir(app)
+            when (instance.probeSource(buildRootfs, current.compileTarget)) {
                 KernelBuilder.SourceProbe.MISSING -> {
                     _state.update { state ->
                         state.copy(
@@ -953,8 +957,24 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             kernelBuilder = instance
+            // 每次编译前重建干净工作目录，避免二次编译残留（out/、补丁、旧配置）互相污染
+            val prepared = instance.prepareSource(buildRootfs, current.compileTarget) { line ->
+                _state.update { state ->
+                    state.copy(buildLog = (state.buildLog + "\n" + line).takeLast(200000))
+                }
+            }
+            if (prepared == KernelBuilder.PrepareResult.FAILED) {
+                _state.update {
+                    it.copy(
+                        building = false,
+                        buildLog = it.buildLog + "\n源码准备失败，已中止",
+                    )
+                }
+                kernelBuilder = null
+                return@launch
+            }
             val result = instance.build(
-                ContainerManager.rootfsDir(app),
+                buildRootfs,
                 current.compileTarget,
                 KernelBuilder.Options(
                     // UI 不再暴露 defconfig 与编译目标：统一用 Image，
@@ -1016,36 +1036,56 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             releaseBuildGuards()
 
             // 编译成功后自动打包：默认 AnyKernel3，「不打包」开启时改打普通 zip
-            val produced = artifact ?: return@launch
-            _state.update { it.copy(packing = true, buildLog = it.buildLog + "\n开始自动打包…") }
-            val label = current.compileTarget.label
-            val packed = runCatching {
-                if (current.skipAk3) {
-                    KernelPackagePacker.packPlain(getApplication(), produced, label)
-                } else {
-                    AnyKernel3Packer(getApplication()).pack(produced, label) { line ->
-                        _state.update { state ->
-                            state.copy(buildLog = (state.buildLog + "\n" + line).takeLast(200000))
+            val produced = artifact
+            try {
+                if (produced != null) {
+                    _state.update { it.copy(packing = true, buildLog = it.buildLog + "\n开始自动打包…") }
+                    val label = current.compileTarget.label
+                    val packed = runCatching {
+                        if (current.skipAk3) {
+                            KernelPackagePacker.packPlain(getApplication(), produced, label)
+                        } else {
+                            AnyKernel3Packer(getApplication()).pack(produced, label) { line ->
+                                _state.update { state ->
+                                    state.copy(buildLog = (state.buildLog + "\n" + line).takeLast(200000))
+                                }
+                            }.getOrThrow().zip
                         }
-                    }.getOrThrow().zip
+                    }
+                    packed.fold(
+                        onSuccess = { zip ->
+                            _state.update {
+                                it.copy(
+                                    packing = false,
+                                    packagePath = zip.absolutePath,
+                                    buildLog = it.buildLog + "\n刷机包：${zip.absolutePath}",
+                                )
+                            }
+                        },
+                        onFailure = { error ->
+                            _state.update {
+                                it.copy(packing = false, buildLog = it.buildLog + "\n自动打包失败：${error.message}")
+                            }
+                        },
+                    )
                 }
-            }
-            packed.fold(
-                onSuccess = { zip ->
+            } finally {
+                if (prepared == KernelBuilder.PrepareResult.READY_FROM_ARCHIVE) {
+                    // 本次由快照解压而来，编译后删除工作目录；快照保留，下次重新解压
+                    instance.cleanupSource(buildRootfs, current.compileTarget)
                     _state.update {
                         it.copy(
-                            packing = false,
-                            packagePath = zip.absolutePath,
-                            buildLog = it.buildLog + "\n刷机包：${zip.absolutePath}",
+                            buildArtifact = null,
+                            buildLog = it.buildLog + "\n已清理工作目录（源码快照保留，产物在刷机包内）",
                         )
                     }
-                },
-                onFailure = { error ->
+                } else {
+                    // 首次生成快照：保留用户原有源码目录，不清空
                     _state.update {
-                        it.copy(packing = false, buildLog = it.buildLog + "\n自动打包失败：${error.message}")
+                        it.copy(buildLog = it.buildLog + "\n本次为首次编译，已保留源码目录")
                     }
-                },
-            )
+                }
+            }
         }
     }
 
