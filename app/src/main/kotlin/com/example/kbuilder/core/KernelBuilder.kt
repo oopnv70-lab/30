@@ -268,6 +268,30 @@ class KernelBuilder(private val context: Context) {
                 apk add --no-cache elfutils-dev || echo "警告：elfutils-dev 安装失败"
               fi
             fi
+            # pahole < 1.26 的 per-CPU 变量硬上限（4096）会让 6.12 的 BTF 生成失败：
+            # FAILED: load BTF from vmlinux: Invalid argument。1.26 起改为动态分配，需源码升级
+            PAHOLE_VER=${'$'}(pahole --version 2>/dev/null | sed -E 's/v([0-9]+)\.([0-9]+).*/\1\2/')
+            if [ "${'$'}{PAHOLE_VER:-0}" -lt 126 ]; then
+              echo "==> pahole 版本过低（${'$'}{PAHOLE_VER:-未安装}），升级到 1.26 以修复 per-CPU 变量限制"
+              apt-get install -y cmake git libbpf-dev libelf-dev libdw-dev zlib1g-dev build-essential >/dev/null 2>&1 || true
+              rm -rf /tmp/dwarves
+              git clone --depth 1 --branch v1.26 https://github.com/acmel/dwarves.git /tmp/dwarves >/dev/null 2>&1 || \
+                git clone --depth 1 https://github.com/acmel/dwarves.git /tmp/dwarves >/dev/null 2>&1 || \
+                echo "警告：pahole 源码下载失败，继续使用旧版本（BTF 可能生成失败）"
+              if [ -d /tmp/dwarves ]; then
+                mkdir -p /tmp/dwarves/build && cd /tmp/dwarves/build
+                cmake -DCMAKE_BUILD_TYPE=Release .. >/dev/null 2>&1 && make -j2 >/dev/null 2>&1 && make install >/dev/null 2>&1
+                RC=${'$'}?
+                ldconfig 2>/dev/null || true
+                cd - >/dev/null 2>&1
+                rm -rf /tmp/dwarves
+                if [ ${'$'}RC -eq 0 ]; then
+                  echo "==> pahole 已升级：${'$'}(pahole --version 2>/dev/null)"
+                else
+                  echo "警告：pahole 编译安装失败，继续使用旧版本"
+                fi
+              fi
+            fi
             $scopeBlocks
             $ltoBlock
             echo "==> 编译 ${options.target.fileName}（-j${options.jobs}）"
