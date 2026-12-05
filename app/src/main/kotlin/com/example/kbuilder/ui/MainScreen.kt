@@ -241,6 +241,11 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
     ) { innerPadding ->
         Box(Modifier.padding(innerPadding)) {
             when {
+                !state.loading && !state.memoryEnough -> MemoryBlockedContent(
+                    totalRamBytes = state.totalRamBytes,
+                    onRecheck = viewModel::refresh,
+                )
+
                 !state.loading && !state.storageEnough -> StorageBlockedContent(
                     availableBytes = state.availableStorageBytes,
                     onRecheck = viewModel::refresh,
@@ -354,6 +359,32 @@ private fun StorageBlockedContent(availableBytes: Long, onRecheck: () -> Unit) {
         )
         Spacer(Modifier.height(20.dp))
         Button(onClick = onRecheck) { Text(stringResource(R.string.storage_recheck)) }
+    }
+}
+
+@Composable
+private fun MemoryBlockedContent(totalRamBytes: Long, onRecheck: () -> Unit) {
+    val gb = String.format(Locale.US, "%.1f GB", totalRamBytes / (1024.0 * 1024.0 * 1024.0))
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.memory_title),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.memory_message, gb),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(20.dp))
+        Button(onClick = onRecheck) { Text(stringResource(R.string.memory_recheck)) }
     }
 }
 

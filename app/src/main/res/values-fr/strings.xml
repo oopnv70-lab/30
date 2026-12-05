@@ -98,6 +98,10 @@
     <string name="skip_ak3">Ne pas empaqueter AnyKernel3</string>
     <string name="skip_ak3_hint">Si activé, la compilation ne produit qu\'un zip simple (image + System.map) au lieu d\'un paquet flashable</string>
     <string name="repo_home">Dépôt source</string>
+    <string name="memory_title">Mémoire insuffisante</string>
+    <string name="memory_message">La compilation du noyau nécessite au moins 12 Go de RAM ; cet appareil en a %1$s.</string>
+    <string name="memory_recheck">Vérifier à nouveau</string>
+    <string name="memory_warning">Moins de 12 Go de RAM : compilation à faible concurrence (2 tâches max)</string>
     <string name="scan_defconfig">Scanner les defconfig</string>
     <string name="build_target">Cible</string>
     <string name="build_jobs">Tâches parallèles</string>

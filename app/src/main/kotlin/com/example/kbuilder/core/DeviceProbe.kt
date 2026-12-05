@@ -1,5 +1,7 @@
 package com.example.kbuilder.core
 
+import android.app.ActivityManager
+import android.content.Context
 import android.os.Build
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -16,6 +18,10 @@ data class DeviceSnapshot(
 )
 
 object DeviceProbe {
+
+    /** 设备总内存（字节）；取不到时返回 0。 */
+    fun totalRamBytes(context: Context): Long =
+        context.getSystemService(ActivityManager::class.java)?.memoryInfo?.totalMem ?: 0L
 
     fun snapshot(): DeviceSnapshot = DeviceSnapshot(
         model = Build.MODEL ?: "unknown",

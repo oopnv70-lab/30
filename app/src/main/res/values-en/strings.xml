@@ -98,6 +98,10 @@
     <string name="skip_ak3">Do not pack AnyKernel3</string>
     <string name="skip_ak3_hint">When on, the build only produces a plain zip (image + System.map) instead of a flashable package</string>
     <string name="repo_home">Source repository</string>
+    <string name="memory_title">Not enough memory</string>
+    <string name="memory_message">Building the kernel requires at least 12 GB of RAM; this device has %1$s.</string>
+    <string name="memory_recheck">Check again</string>
+    <string name="memory_warning">Less than 12 GB RAM: using low-concurrency build (at most 2 parallel jobs)</string>
     <string name="scan_defconfig">Scan defconfig</string>
     <string name="build_target">Target</string>
     <string name="build_jobs">Parallel jobs</string>

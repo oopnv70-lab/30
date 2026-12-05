@@ -44,6 +44,7 @@ import com.example.kbuilder.core.ShizukuStatus
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -62,6 +63,9 @@ data class HomeUiState(
     val language: String = "zh",
     val availableStorageBytes: Long = 0,
     val storageEnough: Boolean = true,
+    val totalRamBytes: Long = 0,
+    val memoryEnough: Boolean = true,
+    val memoryWarning: Boolean = false,
     val toolchainBranch: KernelBranch = KernelBranch.K6_6,
     val downloadFamily: KernelFamily = KernelFamily.FAMILY_6,
     val toolchainInstalling: Boolean = false,
@@ -141,6 +145,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         private const val REQUIRED_STORAGE_BYTES = 20L * 1024L * 1024L * 1024L
+        private const val MIN_RAM_BYTES = 8L * 1024L * 1024L * 1024L
+        private const val RECOMMENDED_RAM_BYTES = 12L * 1024L * 1024L * 1024L
     }
 
     private val prefs = application.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -159,6 +165,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val installedId = ContainerManager.installedDistroId(getApplication())
             val availableStorage = StatFs(getApplication<Application>().filesDir.absolutePath).availableBytes
             val storageEnough = availableStorage >= REQUIRED_STORAGE_BYTES
+            val totalRam = DeviceProbe.totalRamBytes(getApplication())
+            // 总内存 ≤ 8 GB 直接阻止；低于 12 GB 照常但提示慢速模式
+            val memoryEnough = totalRam == 0L || totalRam > MIN_RAM_BYTES
+            val memoryWarning = totalRam in 1 until RECOMMENDED_RAM_BYTES
             val branch = _state.value.toolchainBranch
             val rootfs = ContainerManager.rootfsDir(getApplication())
             val installer = ToolchainInstaller(getApplication())
@@ -215,6 +225,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     language = prefs.getString(KEY_LANGUAGE, "zh") ?: "zh",
                     availableStorageBytes = availableStorage,
                     storageEnough = storageEnough,
+                    totalRamBytes = totalRam,
+                    memoryEnough = memoryEnough,
+                    memoryWarning = memoryWarning,
                     installedBranches = installed,
                     readyTargets = readySources,
                     targets = targets,
@@ -749,6 +762,43 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(buildSteps = steps) }
     }
 
+    /** 按总内存限制并行度：内存越大越快，小内存强制降并发。 */
+    private fun effectiveJobs(state: HomeUiState): Int {
+        val gb = state.totalRamBytes / (1024L * 1024L * 1024L)
+        val cap = when {
+            gb >= 16 -> 8
+            gb >= 12 -> 4
+            else -> 2
+        }
+        return state.buildJobs.coerceAtMost(cap)
+    }
+
+    /** 编译前：清理第三方后台应用、提升本进程优先级、加入 Doze 白名单（均需 root）。 */
+    private fun prepareForBuild(context: Context, onLine: (String) -> Unit) {
+        val pid = Process.myPid()
+        val pkg = context.packageName
+        val cmd = buildString {
+            append("am kill-all >/dev/null 2>&1; ")
+            append("echo -900 > /proc/$pid/oom_score_adj 2>/dev/null; ")
+            append("cmd deviceidle whitelist +$pkg >/dev/null 2>&1; ")
+            append("true")
+        }
+        val ok = runCatching {
+            val p = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
+            p.waitFor(15, TimeUnit.SECONDS)
+        }.isSuccess
+        onLine(if (ok) "已清理后台应用并提升本应用优先级" else "清理后台失败（不影响编译）")
+    }
+
+    private fun releaseBuildGuards() {
+        val pid = Process.myPid()
+        runCatching {
+            ProcessBuilder("su", "-c", "echo 0 > /proc/$pid/oom_score_adj 2>/dev/null || true")
+                .start()
+                .waitFor(5, TimeUnit.SECONDS)
+        }
+    }
+
     fun runTerminalCommand(command: String) {
         if (command.isBlank() || _state.value.terminalRunning) return
         val app = getApplication<Application>()
@@ -856,6 +906,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             val instance = KernelBuilder(app)
+            prepareForBuild(app) { line ->
+                _state.update { it.copy(buildLog = (it.buildLog + "\n" + line).takeLast(200000)) }
+            }
             when (instance.probeSource(current.compileTarget)) {
                 KernelBuilder.SourceProbe.MISSING -> {
                     _state.update { state ->
@@ -898,7 +951,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     // 脚本内部会按源码树自动回退到 gki_defconfig / defconfig
                     defconfig = "gki_defconfig",
                     target = BuildTarget.IMAGE,
-                    jobs = current.buildJobs,
+                    jobs = effectiveJobs(current),
                     disableLto = current.disableLto,
                     integrateSukisu = current.integrateSukisu,
                     hookScript = current.hookScriptPath?.let { File(it) },
@@ -949,6 +1002,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     buildElapsedMs = System.currentTimeMillis() - it.buildStartedAt,
                 )
             }
+            releaseBuildGuards()
 
             // 编译成功后自动打包：默认 AnyKernel3，「不打包」开启时改打普通 zip
             val produced = artifact ?: return@launch

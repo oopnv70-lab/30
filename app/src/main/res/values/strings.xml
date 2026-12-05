@@ -98,6 +98,10 @@
     <string name="skip_ak3">不打包 AnyKernel3</string>
     <string name="skip_ak3_hint">开启后编译完成仅生成普通压缩包（含镜像与 System.map），不生成刷机包</string>
     <string name="repo_home">原仓库</string>
+    <string name="memory_title">内存不足</string>
+    <string name="memory_message">编译内核最低需要 12 GB 内存，当前设备 %1$s。</string>
+    <string name="memory_recheck">重新检测</string>
+    <string name="memory_warning">内存低于 12 GB：将使用低并发编译（最多 2 个并行任务）</string>
     <string name="scan_defconfig">扫描 defconfig</string>
     <string name="build_target">编译目标</string>
     <string name="build_jobs">并行任务</string>
