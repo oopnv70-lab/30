@@ -97,7 +97,6 @@ data class HomeUiState(
     val buildTarget: BuildTarget = BuildTarget.IMAGE,
     val buildJobs: Int = 4,
     val disableLto: Boolean = true,
-    val integrateSukisu: Boolean = false,
     val skipAk3: Boolean = false,
     val terminalOutput: String = "",
     val terminalRunning: Boolean = false,
@@ -667,15 +666,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setBuildJobs(jobs: Int) {
-        _state.update { it.copy(buildJobs = jobs.coerceIn(1, 8)) }
+        _state.update { it.copy(buildJobs = jobs.coerceIn(1, 16)) }
     }
 
     fun setDisableLto(enabled: Boolean) {
         _state.update { it.copy(disableLto = enabled) }
-    }
-
-    fun setIntegrateSukisu(enabled: Boolean) {
-        _state.update { it.copy(integrateSukisu = enabled) }
     }
 
     fun setSkipAk3(enabled: Boolean) {
@@ -827,16 +822,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         return if (major > 6 || (major == 6 && minor >= 12)) 126 else 125
     }
 
-    /** 按总内存限制并行度：内存越大越快，小内存强制降并发。 */
-    private fun effectiveJobs(state: HomeUiState): Int {
-        val gb = state.totalRamBytes / (1024L * 1024L * 1024L)
-        val cap = when {
-            gb >= 16 -> 8
-            gb >= 12 -> 4
-            else -> 2
-        }
-        return state.buildJobs.coerceAtMost(cap)
-    }
+    /** 并行度由用户自行选择，不再按内存强制压低；内存差距在 UI 侧弹免责声明提示。 */
+    private fun effectiveJobs(state: HomeUiState): Int = state.buildJobs
 
     /** 编译前：清理第三方后台应用、提升本进程优先级、加入 Doze 白名单（均需 root）。 */
     private fun prepareForBuild(context: Context, onLine: (String) -> Unit) {
@@ -1003,7 +990,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     buildArtifact = null,
                     buildStage = "配置 defconfig",
                     buildStageIndex = 1,
-                    buildStageTotal = if (current.integrateSukisu) 4 else 3,
+                    buildStageTotal = 3,
                     buildStartedAt = System.currentTimeMillis(),
                     buildElapsedMs = 0,
                 )
@@ -1035,7 +1022,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     target = BuildTarget.IMAGE,
                     jobs = effectiveJobs(current),
                     disableLto = current.disableLto,
-                    integrateSukisu = current.integrateSukisu,
                     hookScript = current.hookScriptPath?.let { File(it) },
                     steps = current.buildPresets.firstOrNull { it.id == current.selectedPresetId }?.steps
                         ?: current.buildSteps,
@@ -1053,7 +1039,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     val stageNo = when (stageName) {
                         "配置 defconfig" -> 1
                         "集成 SukiSU" -> 2
-                        "编译内核" -> if (current.integrateSukisu) 3 else 2
+                        "编译内核" -> 2
                         "编译完成" -> state.buildStageTotal
                         else -> null
                     }

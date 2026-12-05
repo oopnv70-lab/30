@@ -21,10 +21,9 @@ class KernelBuilder(private val context: Context) {
         val target: BuildTarget,
         val jobs: Int,
         val disableLto: Boolean,
-        val integrateSukisu: Boolean,
         /** 外置构建钩子：defconfig 之后、编译之前执行，用于集成 root 管理器/SUSFS/KPM 等。 */
         val hookScript: File?,
-        /** 构建步骤卡片（按顺序执行）；非空时忽略 hookScript/integrateSukisu。 */
+        /** 构建步骤卡片（按顺序执行）；非空时忽略 hookScript。 */
         val steps: List<BuildStep> = emptyList(),
         /** pahole 最低版本编码（1.26 → 126），由目标分支决定。 */
         val paholeMinimum: Int = 125,
@@ -248,7 +247,7 @@ class KernelBuilder(private val context: Context) {
         val py = "PYTHON=python3"
         val paholeLabel = "1." + (options.paholeMinimum % 100)
         val toolchain = target.toolchainId?.let { "/root/toolchains/$it" }.orEmpty()
-        val sukisuBlock = if (options.integrateSukisu || options.steps.any { it.kind == "sukisu" }) {
+        val sukisuBlock = if (options.steps.any { it.kind == "sukisu" }) {
             """
             |# 集成 SukiSU Nova（KernelSU 分支）：链接到 drivers/kernelsu 并启用 CONFIG_KSU
             |if [ ! -d drivers/kernelsu ]; then
@@ -266,8 +265,12 @@ class KernelBuilder(private val context: Context) {
         }
         val ltoBlock = if (options.disableLto) {
             """
-            |# Full LTO 在手机内存上极易 OOM；禁用后可编完，但产物与官方 GKI 二进制不完全一致
-            |./scripts/config --file out/.config -d LTO_CLANG_FULL -d LTO_CLANG_THIN -e LTO_NONE
+            |# LTO 在手机内存上极易 OOM；5.4 只有 LTO_CLANG 单选项，5.10+ 是 FULL/THIN 拆分，按实际配置判断
+            |if grep -q '^CONFIG_LTO_CLANG=' out/.config 2>/dev/null; then
+            |  ./scripts/config --file out/.config -d LTO_CLANG -d THINLTO
+            |elif grep -q '^CONFIG_LTO_CLANG_FULL=' out/.config 2>/dev/null || grep -q '^CONFIG_LTO_CLANG_THIN=' out/.config 2>/dev/null; then
+            |  ./scripts/config --file out/.config -d LTO_CLANG_FULL -d LTO_CLANG_THIN -e LTO_NONE
+            |fi
             |make O=out ARCH=arm64 $llvm olddefconfig
             """.trimMargin()
         } else {

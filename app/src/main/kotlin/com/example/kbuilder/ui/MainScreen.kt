@@ -297,7 +297,6 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onSelectBuildTarget = viewModel::selectBuildTarget,
                     onSelectJobs = viewModel::setBuildJobs,
                     onToggleLto = viewModel::setDisableLto,
-                    onToggleSukisu = viewModel::setIntegrateSukisu,
                     onPickHook = { hookPicker.launch(arrayOf("*/*")) },
                     onClearHook = viewModel::clearBuildHook,
                     onToggleSkipAk3 = viewModel::setSkipAk3,

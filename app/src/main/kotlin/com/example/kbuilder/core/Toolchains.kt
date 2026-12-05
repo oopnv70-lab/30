@@ -17,6 +17,7 @@ enum class KernelBranch(
     val usesLlvm: Boolean,
     val needsPahole: Boolean,
 ) {
+    K5_4("5.4", "5.4", KernelFamily.FAMILY_5, true, true),
     K5_10("5.10", "5.10", KernelFamily.FAMILY_5, true, true),
     K5_15("5.15", "5.15", KernelFamily.FAMILY_5, true, true),
     K6_1("6.1", "6.1", KernelFamily.FAMILY_6, true, true),
@@ -59,6 +60,7 @@ object Toolchains {
 
     /** 把 4.9 / 6.6 这类内核版本映射到 Android common kernel 的分支名。 */
     fun ackBranch(branch: KernelBranch): String = when (branch) {
+        KernelBranch.K5_4 -> "android12-5.4"
         KernelBranch.K5_10 -> "android12-5.10"
         KernelBranch.K5_15 -> "android13-5.15"
         KernelBranch.K6_1 -> "android14-6.1"

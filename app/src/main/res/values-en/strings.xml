@@ -16,6 +16,10 @@
     <string name="step_kind_kpm">KPM</string>
     <string name="step_kind_custom">Custom script</string>
     <string name="step_compile_tag">Compile</string>
+    <string name="step_add_susfs">+ SUSFS</string>
+    <string name="jobs_warning_title">Parallelism exceeds memory guidance</string>
+    <string name="jobs_warning_message">This device has about %1$d GB RAM; %2$d parallel jobs is the recommended limit. Using %3$d may cause very slow builds, OOM failures or system lag. Continue anyway?</string>
+    <string name="jobs_warning_continue">Use anyway</string>
     <string name="preset_save">Save preset</string>
     <string name="preset_save_title">Save current cards as preset</string>
     <string name="preset_name">Preset name</string>
@@ -100,14 +104,11 @@
     <string name="no_ready_source">No downloaded source yet; get it on the Download page first</string>
     <string name="disable_lto">Disable LTO (saves memory)</string>
     <string name="disable_lto_hint">GKI defaults to full LTO, which often exhausts phone RAM; disabling it lets the build finish, but the result differs from official GKI binaries</string>
-    <string name="integrate_sukisu">Integrate SukiSU (KernelSU)</string>
-    <string name="integrate_sukisu_hint">Clones SukiSU Nova and enables CONFIG_KSU before building; the kernel ships with root management</string>
     <string name="build_hook">External build script</string>
     <string name="build_hook_hint">Pick a .sh executed after defconfig, for root managers, SUSFS, KPM, etc.; only use trusted scripts</string>
     <string name="build_hook_pick">Pick script</string>
     <string name="build_hook_clear">Clear</string>
     <string name="build_mode">Build mode</string>
-    <string name="build_mode_builtin">Built-in SukiSU</string>
     <string name="build_mode_external">External script</string>
     <string name="skip_ak3">Do not pack AnyKernel3</string>
     <string name="skip_ak3_hint">When on, the build only produces a plain zip (image + System.map) instead of a flashable package</string>

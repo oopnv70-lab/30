@@ -188,6 +188,9 @@ fun ImportsPage(
             Button(onClick = { addDialog = true }) {
                 Text(stringResource(R.string.step_add_card))
             }
+            TextButton(onClick = { onAddStep("susfs") }) {
+                Text(stringResource(R.string.step_add_susfs))
+            }
             TextButton(onClick = { saveDialog = true }) {
                 Text(stringResource(R.string.preset_save))
             }

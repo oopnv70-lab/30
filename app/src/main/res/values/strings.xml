@@ -16,6 +16,10 @@
     <string name="step_kind_kpm">KPM</string>
     <string name="step_kind_custom">自定义脚本</string>
     <string name="step_compile_tag">编译</string>
+    <string name="step_add_susfs">+ SUSFS</string>
+    <string name="jobs_warning_title">并行度超出内存建议</string>
+    <string name="jobs_warning_message">当前设备内存约 %1$d GB，建议不超过 %2$d 并行。选择 %3$d 并行可能因内存不足导致编译极慢、OOM 失败或系统卡顿。仍要使用吗？</string>
+    <string name="jobs_warning_continue">仍然使用</string>
     <string name="preset_save">保存为配置</string>
     <string name="preset_save_title">保存当前卡片为配置</string>
     <string name="preset_name">配置名称</string>
@@ -100,14 +104,11 @@
     <string name="no_ready_source">还没有已下载的源码，请先在下载页获取</string>
     <string name="disable_lto">禁用 LTO（省内存）</string>
     <string name="disable_lto_hint">GKI 默认 Full LTO，手机内存易不足；禁用后能编完，但产物与官方 GKI 不完全一致</string>
-    <string name="integrate_sukisu">集成 SukiSU（KernelSU）</string>
-    <string name="integrate_sukisu_hint">编译前克隆 SukiSU Nova 并启用 CONFIG_KSU，产物内核自带 root 管理</string>
     <string name="build_hook">外置构建脚本</string>
     <string name="build_hook_hint">选择 .sh，在 defconfig 之后执行，可集成 root 管理器、SUSFS、KPM 等；仅使用可信脚本</string>
     <string name="build_hook_pick">选择脚本</string>
     <string name="build_hook_clear">清除</string>
     <string name="build_mode">构建方案</string>
-    <string name="build_mode_builtin">内置 SukiSU</string>
     <string name="build_mode_external">外置脚本</string>
     <string name="skip_ak3">不打包 AnyKernel3</string>
     <string name="skip_ak3_hint">开启后编译完成仅生成普通压缩包（含镜像与 System.map），不生成刷机包</string>

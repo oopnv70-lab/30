@@ -53,7 +53,6 @@ fun CompilePage(
     onSelectBuildTarget: (CompileTarget) -> Unit,
     onSelectJobs: (Int) -> Unit,
     onToggleLto: (Boolean) -> Unit,
-    onToggleSukisu: (Boolean) -> Unit,
     onPickHook: () -> Unit,
     onClearHook: () -> Unit,
     onToggleSkipAk3: (Boolean) -> Unit,
@@ -66,6 +65,7 @@ fun CompilePage(
     val context = LocalContext.current
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var presetDialog by remember { mutableStateOf(false) }
+    var jobsWarning by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(state.building) {
         while (state.building) {
             now = System.currentTimeMillis()
@@ -169,42 +169,32 @@ fun CompilePage(
                     style = MaterialTheme.typography.titleMedium,
                 )
 
-                // 集成方案（上移）
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(
-                        checked = state.integrateSukisu,
-                        onCheckedChange = onToggleSukisu,
-                        enabled = !state.building,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = stringResource(R.string.integrate_sukisu),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = stringResource(R.string.integrate_sukisu_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
                 // 并行任务
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.build_jobs), style = MaterialTheme.typography.titleSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    listOf(1, 2, 4, 8).forEach { jobs ->
+                    listOf(1, 2, 4, 8, 16).forEach { jobs ->
                         Row(
                             modifier = Modifier
-                                .clickable(enabled = !state.building) { onSelectJobs(jobs) }
+                                .clickable(enabled = !state.building) {
+                                    if (jobs > recommendedJobs(state.totalRamBytes)) {
+                                        jobsWarning = jobs
+                                    } else {
+                                        onSelectJobs(jobs)
+                                    }
+                                }
                                 .padding(end = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(
                                 selected = state.buildJobs == jobs,
-                                onClick = { onSelectJobs(jobs) },
+                                onClick = {
+                                    if (jobs > recommendedJobs(state.totalRamBytes)) {
+                                        jobsWarning = jobs
+                                    } else {
+                                        onSelectJobs(jobs)
+                                    }
+                                },
                                 enabled = !state.building,
                             )
                             Text("$jobs", style = MaterialTheme.typography.bodyMedium)
@@ -279,14 +269,10 @@ fun CompilePage(
             }
         }
 
-        val usingBuiltin = state.integrateSukisu
         val usingExternal = state.hookScriptPath != null
-        if (usingBuiltin || usingExternal) {
+        if (usingExternal) {
             Text(
-                text = stringResource(R.string.build_mode) + ": " + listOfNotNull(
-                    if (usingBuiltin) stringResource(R.string.build_mode_builtin) else null,
-                    if (usingExternal) stringResource(R.string.build_mode_external) else null,
-                ).joinToString(" + "),
+                text = stringResource(R.string.build_mode) + ": " + stringResource(R.string.build_mode_external),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -400,6 +386,39 @@ fun CompilePage(
             }
         }
 
+        val warningJobs = jobsWarning
+        if (warningJobs != null) {
+            AlertDialog(
+                onDismissRequest = { jobsWarning = null },
+                title = { Text(stringResource(R.string.jobs_warning_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.jobs_warning_message,
+                            (state.totalRamBytes / (1024.0 * 1024.0 * 1024.0)).toInt(),
+                            recommendedJobs(state.totalRamBytes),
+                            warningJobs,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onSelectJobs(warningJobs)
+                            jobsWarning = null
+                        },
+                    ) {
+                        Text(stringResource(R.string.jobs_warning_continue))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { jobsWarning = null }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
+        }
+
         Text(
             text = stringResource(R.string.safety_note),
             style = MaterialTheme.typography.bodySmall,
@@ -444,6 +463,15 @@ fun CompilePage(
                 },
             )
         }
+    }
+}
+
+private fun recommendedJobs(totalRamBytes: Long): Int {
+    val gb = totalRamBytes / (1024L * 1024L * 1024L)
+    return when {
+        gb >= 16 -> 8
+        gb >= 12 -> 4
+        else -> 2
     }
 }
 
