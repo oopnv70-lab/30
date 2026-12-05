@@ -126,7 +126,13 @@
     <string name="toolchain_title">编译工具</string>
     <string name="toolchain_hint">选择内核分支，安装对应的编译工具</string>
     <string name="toolchain_install">安装必需依赖</string>
-    <string name="toolchain_installing">安装中…</string>
+    <string name="toolchain_uninstall">卸载</string>
+    <string name="terminal_title">Linux 终端</string>
+    <string name="terminal_open">打开终端</string>
+    <string name="terminal_hint_short">在容器内执行命令，排查环境问题</string>
+    <string name="terminal_hint">在容器内执行命令（工作目录 /root，每条命令独立执行）</string>
+    <string name="terminal_input_hint">输入命令</string>
+    <string name="terminal_run">执行</string>
     <string name="toolchain_installed">已安装</string>
     <string name="toolchain_not_installed">未安装</string>
     <string name="profile_5x">内核 5.x（LLVM）</string>

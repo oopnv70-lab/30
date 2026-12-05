@@ -126,7 +126,13 @@
     <string name="toolchain_title">Build tools</string>
     <string name="toolchain_hint">Pick a kernel branch and install the matching build tools</string>
     <string name="toolchain_install">Install required packages</string>
-    <string name="toolchain_installing">Installing…</string>
+    <string name="toolchain_uninstall">Uninstall</string>
+    <string name="terminal_title">Linux terminal</string>
+    <string name="terminal_open">Open terminal</string>
+    <string name="terminal_hint_short">Run commands inside the container to debug the environment</string>
+    <string name="terminal_hint">Run commands inside the container (working dir /root, each command runs independently)</string>
+    <string name="terminal_input_hint">Enter a command</string>
+    <string name="terminal_run">Run</string>
     <string name="toolchain_installed">Installed</string>
     <string name="toolchain_not_installed">Not installed</string>
     <string name="profile_5x">Kernel 5.x (LLVM)</string>

@@ -62,6 +62,7 @@ fun SettingsPage(
     onSaveCustom: (String, String, String) -> Unit,
     onInstallToolchain: (List<KernelBranch>) -> Unit,
     onCancelToolchain: () -> Unit,
+    onUninstallToolchain: (KernelBranch) -> Unit,
     onAddSourceGroup: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -126,6 +127,7 @@ fun SettingsPage(
                 showInstallDialog = true
             },
             onCancel = onCancelToolchain,
+            onUninstall = onUninstallToolchain,
         )
 
         TextButton(onClick = { showGroupDialog = true }) {
@@ -264,6 +266,7 @@ private fun ToolchainCard(
     state: HomeUiState,
     onOpenDialog: () -> Unit,
     onCancel: () -> Unit,
+    onUninstall: (KernelBranch) -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -281,15 +284,33 @@ private fun ToolchainCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
-            Text(
-                text = if (state.installedBranches.isEmpty()) {
-                    stringResource(R.string.toolchain_not_installed)
-                } else {
-                    "${stringResource(R.string.toolchain_installed)}: ${state.installedBranches.joinToString(", ")}"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (state.installedBranches.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.toolchain_not_installed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                state.installedBranches.sorted().forEach { id ->
+                    val branch = KernelBranch.entries.firstOrNull { it.id == id }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = branch?.label ?: id,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { branch?.let(onUninstall) },
+                            enabled = !state.toolchainInstalling && branch != null,
+                        ) {
+                            Text(stringResource(R.string.toolchain_uninstall))
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             if (state.toolchainInstalling) {
                 LinearProgressIndicator(

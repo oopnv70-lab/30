@@ -28,6 +28,7 @@ import com.example.kbuilder.core.PRootLauncher
 import com.example.kbuilder.core.SourceGroup
 import com.example.kbuilder.core.SourceGroups
 import com.example.kbuilder.core.ToolchainInstaller
+import com.example.kbuilder.core.TerminalRunner
 import com.example.kbuilder.core.DownloadMode
 import com.example.kbuilder.core.KernelBranch
 import com.example.kbuilder.core.KernelFamily
@@ -90,6 +91,8 @@ data class HomeUiState(
     val disableLto: Boolean = true,
     val integrateSukisu: Boolean = false,
     val skipAk3: Boolean = false,
+    val terminalOutput: String = "",
+    val terminalRunning: Boolean = false,
     val hookScriptPath: String? = null,
     val hookScriptName: String? = null,
     val building: Boolean = false,
@@ -650,6 +653,52 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSkipAk3(enabled: Boolean) {
         _state.update { it.copy(skipAk3 = enabled) }
+    }
+
+    fun uninstallToolchain(branch: KernelBranch) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val rootfs = ContainerManager.rootfsDir(app)
+            val installer = ToolchainInstaller(app)
+            runCatching { installer.uninstall(rootfs, branch) }
+            val installed = KernelBranch.entries
+                .filter { installer.isInstalled(rootfs, it) }
+                .map { it.id }
+                .toSet()
+            _state.update { it.copy(installedBranches = installed) }
+        }
+    }
+
+    fun runTerminalCommand(command: String) {
+        if (command.isBlank() || _state.value.terminalRunning) return
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            _state.update {
+                it.copy(
+                    terminalRunning = true,
+                    terminalOutput = (it.terminalOutput + "\n$ " + command + "\n").takeLast(200000),
+                )
+            }
+            val result = TerminalRunner(app).run(ContainerManager.rootfsDir(app), command)
+            result.fold(
+                onSuccess = { output ->
+                    _state.update {
+                        it.copy(
+                            terminalRunning = false,
+                            terminalOutput = (it.terminalOutput + output + "\n").takeLast(200000),
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _state.update {
+                        it.copy(
+                            terminalRunning = false,
+                            terminalOutput = it.terminalOutput + "错误：${error.message}\n",
+                        )
+                    }
+                },
+            )
+        }
     }
 
     fun setBuildHook(uri: android.net.Uri) {

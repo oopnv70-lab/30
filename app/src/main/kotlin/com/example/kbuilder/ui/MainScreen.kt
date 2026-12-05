@@ -61,6 +61,7 @@ import com.example.kbuilder.ui.pages.CompilePage
 import com.example.kbuilder.ui.pages.DownloadPage
 import com.example.kbuilder.ui.pages.HomePage
 import com.example.kbuilder.ui.pages.SettingsPage
+import com.example.kbuilder.ui.pages.TerminalPage
 import com.example.kbuilder.ui.pages.TasksPage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -82,6 +83,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
     val needsNotification = PermissionsHelper.needsNotificationPermission(context)
 
     var tab by remember { mutableStateOf(AppTab.HOME) }
+    var showTerminal by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var languageSwitching by remember { mutableStateOf(false) }
 
@@ -150,6 +152,15 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
     BackHandler(enabled = showSettings) { showSettings = false }
 
     LaunchedEffect(Unit) { viewModel.refresh() }
+
+    if (showTerminal) {
+        TerminalPage(
+            state = state,
+            onRun = viewModel::runTerminalCommand,
+            onBack = { showTerminal = false },
+        )
+        return
+    }
 
     if (state.showGuide) {
         GuideDialog(
@@ -259,6 +270,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onRequestBattery = requestBattery,
                     onAutoStart = openAutoStart,
                     onGrantShizuku = grantShizuku,
+                    onOpenTerminal = { showTerminal = true },
                 )
 
                 tab == AppTab.DOWNLOAD -> DownloadPage(

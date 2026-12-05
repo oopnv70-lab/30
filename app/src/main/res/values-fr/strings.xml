@@ -126,7 +126,13 @@
     <string name="toolchain_title">Outils de compilation</string>
     <string name="toolchain_hint">Choisissez une branche du noyau et installez les outils correspondants</string>
     <string name="toolchain_install">Installer les paquets requis</string>
-    <string name="toolchain_installing">Installation…</string>
+    <string name="toolchain_uninstall">Désinstaller</string>
+    <string name="terminal_title">Terminal Linux</string>
+    <string name="terminal_open">Ouvrir le terminal</string>
+    <string name="terminal_hint_short">Exécuter des commandes dans le conteneur pour diagnostiquer l\'environnement</string>
+    <string name="terminal_hint">Exécuter des commandes dans le conteneur (répertoire /root, chaque commande est indépendante)</string>
+    <string name="terminal_input_hint">Saisir une commande</string>
+    <string name="terminal_run">Exécuter</string>
     <string name="toolchain_installed">Installé</string>
     <string name="toolchain_not_installed">Non installé</string>
     <string name="profile_5x">Noyau 5.x (LLVM)</string>

@@ -15,6 +15,11 @@ class ToolchainInstaller(private val context: Context) {
     fun isInstalled(rootfs: File, branch: KernelBranch): Boolean =
         File(rootfs, "$TOOLCHAIN_DIR/${branch.id}/.installed").exists()
 
+    /** 卸载某个分支的工具链（删除隔离目录与完成标记）。 */
+    fun uninstall(rootfs: File, branch: KernelBranch) {
+        File(rootfs, "$TOOLCHAIN_DIR/${branch.id}").deleteRecursively()
+    }
+
     /** 取消当前安装并清理未完成的目录。 */
     fun cancel(rootfs: File, branches: List<KernelBranch>) {
         process?.destroyForcibly()
