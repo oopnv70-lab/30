@@ -258,14 +258,14 @@ class KernelBuilder(private val context: Context) {
             fi
             echo "==> 配置 ${'$'}DEFCONFIG"
             make O=out ARCH=arm64 $llvm ${'$'}DEFCONFIG
-            # 6.12+ 的 scripts/gendwarfksyms 依赖 dwarf.h；缺失时自动补装，避免构建卡死
+            # 6.12+ 的 scripts/gendwarfksyms 链接 -ldw（elfutils libdw），dwarf.h 由 libdw-dev 提供
             if [ ! -f /usr/include/dwarf.h ]; then
-              echo "==> 缺少 dwarf.h，尝试自动安装 libdwarf-dev"
+              echo "==> 缺少 dwarf.h，尝试自动安装 libdw-dev"
               if command -v apt-get >/dev/null 2>&1; then
                 apt-get update >/dev/null 2>&1 || true
-                apt-get install -y libdwarf-dev || echo "警告：libdwarf-dev 安装失败"
+                apt-get install -y libdw-dev || echo "警告：libdw-dev 安装失败"
               elif command -v apk >/dev/null 2>&1; then
-                apk add --no-cache libdwarf-dev || echo "警告：libdwarf-dev 安装失败"
+                apk add --no-cache elfutils-dev || echo "警告：elfutils-dev 安装失败"
               fi
             fi
             $scopeBlocks
