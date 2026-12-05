@@ -269,7 +269,9 @@ class KernelDownloader(private val context: Context) {
                 |  esac
                 |}
                 |lift_makefile() {
-                |  d=${'$'}(find . -maxdepth 5 -name Makefile -not -path '*/Documentation/*' -not -path '*/tools/*' | head -n1 | xargs -r dirname)
+                |  d=${'$'}(find . -maxdepth 5 -name Makefile \
+                |    -not -path '*/Documentation/*' -not -path '*/tools/*' \
+                |    -not -path '*/external/*' -not -path '*/vendor/*' | head -n1 | xargs -r dirname)
                 |  if [ -n "${'$'}d" ] && [ "${'$'}d" != "." ]; then
                 |    for f in "${'$'}d"/* "${'$'}d"/.[!.]*; do [ -e "${'$'}f" ] && mv "${'$'}f" .; done
                 |    rm -rf "${'$'}d"
@@ -277,6 +279,17 @@ class KernelDownloader(private val context: Context) {
                 |}
                 |extract_any "${'$'}ARCHIVE"
                 |rm -f "${'$'}ARCHIVE"
+                |# AOSP 风格源码包：内核源码在 kernel/（或 common/、linux/）子目录
+                |if [ ! -f ./Makefile ]; then
+                |  for sub in kernel common linux; do
+                |    if [ -f "./${'$'}sub/Makefile" ]; then
+                |      echo "内核源码位于 ${'$'}sub/，移动到当前目录"
+                |      for f in "./${'$'}sub"/* "./${'$'}sub"/.[!.]*; do [ -e "${'$'}f" ] && mv "${'$'}f" .; done
+                |      rm -rf "${'$'}sub" external vendor
+                |      break
+                |    fi
+                |  done
+                |fi
                 |# 第一层：套了目录就把含 Makefile 的目录内容上移
                 |if [ ! -f ./Makefile ]; then lift_makefile; fi
                 |# 第二层：包里还套着压缩包（如 Code_Opensource/Code_Opensource.tar.gz）就再解一次
