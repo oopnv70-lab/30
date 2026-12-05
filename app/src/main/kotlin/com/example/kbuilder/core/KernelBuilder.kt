@@ -36,6 +36,21 @@ class KernelBuilder(private val context: Context) {
     fun sourceDir(target: CompileTarget): File =
         File(KbuildPaths.hostDir(target.source, target.dir))
 
+    /** 读取源码根 Makefile 的 VERSION/PATCHLEVEL/SUBLEVEL，返回如 "6.6.30"。 */
+    fun detectVersion(target: CompileTarget): String? {
+        val makefile = "${KbuildPaths.hostDir(target.source, target.dir)}/Makefile"
+        val cmd = "awk '/^VERSION[ ]*=/{v=\$3} /^PATCHLEVEL[ ]*=/{p=\$3} " +
+            "/^SUBLEVEL[ ]*=/{s=\$3} END{if(v!=\"\")print v\".\"p\".\"s}' \"$makefile\" 2>/dev/null"
+        return runCatching {
+            val process = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                return null
+            }
+            process.inputStream.bufferedReader().readText().trim().ifBlank { null }
+        }.getOrNull()
+    }
+
     fun cancel(rootfs: File) {
         process?.destroyForcibly()
         process = null

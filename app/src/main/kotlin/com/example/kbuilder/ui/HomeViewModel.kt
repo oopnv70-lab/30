@@ -159,7 +159,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 .map { it.id }
                 .toSet()
             // 源码就绪以磁盘为准（App 重启/状态重置都不影响），无 root 时无法探测
-            val customs = CustomSource.load(getApplication())
+            val customs = CustomSource.load(getApplication()).map { source ->
+                if (source.version == null) {
+                    val detected = KernelBuilder(getApplication()).detectVersion(source.toTarget())
+                    if (detected != null) {
+                        CustomSource.save(getApplication(), source.copy(version = detected))
+                        source.copy(version = detected)
+                    } else {
+                        source
+                    }
+                } else {
+                    source
+                }
+            }
             val targets = targetsFor(customs)
             val groups = SourceGroups.all(getApplication())
             val scanned = if (device.hasRoot) SourceGroups.scan(getApplication()) else emptyList()
@@ -504,14 +516,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val target = source.toTarget()
             result.fold(
                 onSuccess = {
+                    val detected = KernelBuilder(app).detectVersion(source.toTarget())
+                    if (detected != null) {
+                        CustomSource.save(app, source.copy(version = detected))
+                    }
                     val customs = CustomSource.load(app)
+                    val finalTarget = source.copy(version = detected).toTarget()
                     _state.update {
                         it.copy(
                             customSources = customs,
                             targets = targetsFor(customs),
-                            readyTargets = it.readyTargets + target.id,
-                            compileTarget = target,
-                            downloadLog = it.downloadLog + "\n源码已就绪：${target.label}",
+                            readyTargets = it.readyTargets + finalTarget.id,
+                            compileTarget = finalTarget,
+                            downloadLog = it.downloadLog + "\n源码已就绪：${finalTarget.label}",
                         )
                     }
                 },

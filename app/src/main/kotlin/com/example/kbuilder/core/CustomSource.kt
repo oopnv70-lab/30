@@ -12,9 +12,16 @@ data class CustomSource(
     val type: String = "git",
     /** 所属源码分类（kbuild/<group>/<name>），默认 custom；可中文。 */
     val group: String = KbuildPaths.SOURCE_CUSTOM,
+    /** 从源码根 Makefile 探测出的内核版本（如 6.6.30）；未探测时为 null。 */
+    val version: String? = null,
 ) {
-    fun toTarget(): CompileTarget =
-        CompileTarget("$group:$name", name, group, name, true, null)
+    fun toTarget(): CompileTarget {
+        val major = version?.substringBefore('.')?.toIntOrNull()
+        // 5.x/6.x 走 LLVM；4.x 及更早用 GCC；未探测到版本时按 LLVM 处理
+        val usesLlvm = major == null || major >= 5
+        val label = if (version != null) "$name ($version)" else name
+        return CompileTarget("$group:$name", label, group, name, usesLlvm, null)
+    }
 
     companion object {
         private const val FILE = "custom-sources.txt"
@@ -34,6 +41,7 @@ data class CustomSource(
                         parts.getOrElse(3) { "git" }.trim().ifBlank { "git" },
                         parts.getOrElse(4) { KbuildPaths.SOURCE_CUSTOM }.trim()
                             .ifBlank { KbuildPaths.SOURCE_CUSTOM },
+                        parts.getOrElse(5) { "" }.trim().ifBlank { null },
                     )
                 }
             }
@@ -44,7 +52,9 @@ data class CustomSource(
             val file = File(context.filesDir, FILE)
             file.parentFile?.mkdirs()
             file.writeText(
-                all.joinToString("\n") { "${it.name}|${it.url}|${it.branch}|${it.type}|${it.group}" },
+                all.joinToString("\n") {
+                    "${it.name}|${it.url}|${it.branch}|${it.type}|${it.group}|${it.version.orEmpty()}"
+                },
             )
         }
     }
