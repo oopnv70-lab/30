@@ -293,6 +293,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onToggleLto = viewModel::setDisableLto,
                     onToggleSkipAk3 = viewModel::setSkipAk3,
                     onSelectPreset = viewModel::selectBuildPreset,
+                    onDeleteSource = viewModel::deleteCurrentSource,
                     onStartBuild = viewModel::startBuild,
                     onCancelBuild = viewModel::cancelBuild,
                 )

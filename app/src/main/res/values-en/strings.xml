@@ -28,6 +28,9 @@
     <string name="step_fixed">Fixed</string>
     <string name="step_builtin">Built-in</string>
     <string name="step_sukisu_builtin_hint">Built-in integration, no script needed; CONFIG_KSU is enabled before the build</string>
+    <string name="delete_source">Delete source</string>
+    <string name="delete_source_title">Delete source</string>
+    <string name="delete_source_message">The working directory and source snapshot of %1$s will be deleted; you will need to download it again. Delete?</string>
     <string name="preset_save">Save preset</string>
     <string name="preset_save_title">Save current cards as preset</string>
     <string name="preset_name">Preset name</string>

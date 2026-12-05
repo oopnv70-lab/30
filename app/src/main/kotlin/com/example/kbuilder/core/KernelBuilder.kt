@@ -128,6 +128,22 @@ class KernelBuilder(private val context: Context) {
         return exit == 0
     }
 
+    /** 一键删除某源码：工作目录 + 源码快照（含旧版扁平包）。 */
+    fun deleteSource(rootfs: File, target: CompileTarget) {
+        val hostDir = KbuildPaths.hostDir(target.source, target.dir)
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(target.source, target.dir)}"
+        runCatching {
+            ProcessBuilder(
+                "su", "-c",
+                "umount '$bindDir' >/dev/null 2>&1 || true; rm -rf '$hostDir'",
+            ).start().waitFor(60, TimeUnit.SECONDS)
+        }
+        runCatching {
+            File(rootfs, "var/kb-archives/${target.source}/${target.dir}.tar.gz").delete()
+            File(rootfs, "var/kb-archives/${target.source}-${target.dir}.tar.gz").delete()
+        }
+    }
+
     /** 编译结束后删除工作目录（保留压缩包），下次从干净副本重建。 */
     fun cleanupSource(rootfs: File, target: CompileTarget) {
         val hostDir = KbuildPaths.hostDir(target.source, target.dir)

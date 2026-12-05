@@ -28,6 +28,9 @@
     <string name="step_fixed">Fixe</string>
     <string name="step_builtin">Intégré</string>
     <string name="step_sukisu_builtin_hint">Intégration interne, aucun script requis ; CONFIG_KSU est activé avant la compilation</string>
+    <string name="delete_source">Supprimer la source</string>
+    <string name="delete_source_title">Supprimer la source</string>
+    <string name="delete_source_message">Le répertoire de travail et l\'instantané de la source %1$s seront supprimés ; il faudra la retélécharger. Supprimer ?</string>
     <string name="preset_save">Enregistrer le préréglage</string>
     <string name="preset_save_title">Enregistrer les cartes actuelles comme préréglage</string>
     <string name="preset_name">Nom du préréglage</string>

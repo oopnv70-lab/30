@@ -785,6 +785,26 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(buildSteps = steps) }
     }
 
+    /** 一键删除当前选中源码：工作目录、源码快照与自定义源记录。 */
+    fun deleteCurrentSource() {
+        val current = _state.value
+        if (current.building || current.downloading) {
+            _state.update { it.copy(stepMessage = "编译或下载中，无法删除源码") }
+            return
+        }
+        val app = getApplication<Application>()
+        val rootfs = ContainerManager.rootfsDir(app)
+        val target = current.compileTarget
+        viewModelScope.launch(Dispatchers.IO) {
+            KernelBuilder(app).deleteSource(rootfs, target)
+            current.customSources
+                .firstOrNull { it.group == target.source && it.name == target.dir }
+                ?.let { CustomSource.remove(app, it) }
+            refresh()
+            _state.update { it.copy(stepMessage = "已删除源码：${target.label}") }
+        }
+    }
+
     /** 重命名卡片；编译卡与打包卡不可改名。 */
     fun renameBuildStep(id: String, name: String) {
         val clean = name.trim()

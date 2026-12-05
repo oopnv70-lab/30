@@ -55,6 +55,7 @@ fun CompilePage(
     onToggleLto: (Boolean) -> Unit,
     onToggleSkipAk3: (Boolean) -> Unit,
     onSelectPreset: (String?) -> Unit,
+    onDeleteSource: () -> Unit,
     onStartBuild: () -> Unit,
     onCancelBuild: () -> Unit,
     modifier: Modifier = Modifier,
@@ -64,6 +65,7 @@ fun CompilePage(
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var presetDialog by remember { mutableStateOf(false) }
     var jobsWarning by remember { mutableStateOf<Int?>(null) }
+    var deleteSourceDialog by remember { mutableStateOf(false) }
     LaunchedEffect(state.building) {
         while (state.building) {
             now = System.currentTimeMillis()
@@ -113,16 +115,27 @@ fun CompilePage(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    text = "${stringResource(R.string.source)}: " +
-                        if (state.compileTarget.id in state.readyTargets) {
-                            stringResource(R.string.kernel_ready)
-                        } else {
-                            stringResource(R.string.not_selected)
-                        },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "${stringResource(R.string.source)}: " +
+                            if (state.compileTarget.id in state.readyTargets) {
+                                stringResource(R.string.kernel_ready)
+                            } else {
+                                stringResource(R.string.not_selected)
+                            },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (state.compileTarget.id in state.readyTargets) {
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(
+                            onClick = { deleteSourceDialog = true },
+                            enabled = !state.building,
+                        ) {
+                            Text(stringResource(R.string.delete_source))
+                        }
+                    }
+                }
             }
         }
 
@@ -352,6 +365,29 @@ fun CompilePage(
                     )
                 }
             }
+        }
+
+        if (deleteSourceDialog) {
+            AlertDialog(
+                onDismissRequest = { deleteSourceDialog = false },
+                title = { Text(stringResource(R.string.delete_source_title)) },
+                text = { Text(stringResource(R.string.delete_source_message, state.compileTarget.label)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onDeleteSource()
+                            deleteSourceDialog = false
+                        },
+                    ) {
+                        Text(stringResource(R.string.delete_source))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deleteSourceDialog = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
         }
 
         val warningJobs = jobsWarning

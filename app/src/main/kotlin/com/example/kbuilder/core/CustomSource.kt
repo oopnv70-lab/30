@@ -47,6 +47,16 @@ data class CustomSource(
             }
         }
 
+        fun remove(context: Context, source: CustomSource) {
+            val all = load(context).filterNot { it.name == source.name && it.group == source.group }
+            val file = File(context.filesDir, FILE)
+            file.writeText(
+                all.joinToString("\n") {
+                    "${it.name}|${it.url}|${it.branch}|${it.type}|${it.group}|${it.version.orEmpty()}"
+                },
+            )
+        }
+
         fun save(context: Context, source: CustomSource) {
             val all = load(context).filter { it.name != source.name } + source
             val file = File(context.filesDir, FILE)
