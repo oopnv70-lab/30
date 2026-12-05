@@ -121,9 +121,8 @@ fun SettingsPage(
         ToolchainCard(
             state = state,
             onOpenDialog = {
-                selectedBranches = KernelBranch.entries
-                    .filter { it.id !in state.installedBranches }
-                    .toSet()
+                // 允许重选已安装分支：新版本的包清单可能新增依赖，重装用于补装
+                selectedBranches = KernelBranch.entries.toSet()
                 showInstallDialog = true
             },
             onCancel = onCancelToolchain,

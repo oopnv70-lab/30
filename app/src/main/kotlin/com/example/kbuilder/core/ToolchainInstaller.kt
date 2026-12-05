@@ -134,15 +134,11 @@ class ToolchainInstaller(private val context: Context) {
             }
 
             """
-            |if [ -f $dir/.installed ]; then
-            |  echo "PROGRESS $step/$total 跳过 ${branch.label}（已安装）"
-            |else
-            |  echo "PROGRESS $step/$total 开始 ${branch.label}"
+            |echo "PROGRESS $step/$total 开始 ${branch.label}"
             |$installCommand
-            |  mkdir -p $dir
-            |  touch $dir/.installed
-            |  echo "PROGRESS $step/$total 完成 ${branch.label}"
-            |fi
+            |mkdir -p $dir
+            |touch $dir/.installed
+            |echo "PROGRESS $step/$total 完成 ${branch.label}"
             """.trimMargin()
         }.joinToString("\n")
     }
