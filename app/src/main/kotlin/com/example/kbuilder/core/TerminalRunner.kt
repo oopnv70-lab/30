@@ -13,7 +13,14 @@ class TerminalRunner(private val context: Context) {
         // 命令写进脚本执行，避免引号/特殊字符在 su -c 层被二次解析
         val script = File(rootfs, "tmp/kb-term.sh")
         script.parentFile?.mkdirs()
-        script.writeText("#!/bin/sh\ncd /root 2>/dev/null || cd /\n$command\n")
+        // chroot 会继承宿主环境变量，不重置 PATH 的话容器内 which/ls 全部找不到
+        script.writeText(
+            "#!/bin/sh\n" +
+                "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n" +
+                "export HOME=/root\n" +
+                "cd /root 2>/dev/null || cd /\n" +
+                "$command\n",
+        )
 
         val process = ProcessBuilder(
             "su", "-c",

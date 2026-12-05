@@ -144,7 +144,9 @@ class ToolchainInstaller(private val context: Context) {
               fi
               mkdir -p /tmp/dwarves/build
               cd /tmp/dwarves/build || return 1
-              if cmake -DCMAKE_BUILD_TYPE=Release .. >/dev/null 2>&1 && make -j2 >/dev/null 2>&1 && make install >/dev/null 2>&1; then
+              # 静态链接 libdwarves*,避免装完缺 libdwarves_emit.so.1 之类的库路径问题
+              if cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF .. >/dev/null 2>&1 && \
+                 make -j2 >/dev/null 2>&1 && make install >/dev/null 2>&1; then
                 rc=0
               else
                 rc=1
@@ -156,7 +158,12 @@ class ToolchainInstaller(private val context: Context) {
                 echo "错误：pahole 编译安装失败"
                 return 1
               fi
-              echo "pahole 已安装：${'$'}(pahole --version 2>/dev/null)"
+              newver=${'$'}(/usr/local/bin/pahole --version 2>&1 | head -1)
+              echo "pahole 已安装：${'$'}newver"
+              if [ -z "${'$'}newver" ] || ! /usr/local/bin/pahole --version >/dev/null 2>&1; then
+                echo "错误：pahole 安装后无法运行（缺少依赖库）"
+                return 1
+              fi
               return 0
             }
         """.trimIndent()
