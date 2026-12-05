@@ -301,6 +301,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onPickHook = { hookPicker.launch(arrayOf("*/*")) },
                     onClearHook = viewModel::clearBuildHook,
                     onToggleSkipAk3 = viewModel::setSkipAk3,
+                    onSelectPreset = viewModel::selectBuildPreset,
                     onStartBuild = viewModel::startBuild,
                     onCancelBuild = viewModel::cancelBuild,
                 )
@@ -311,6 +312,9 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onImportStep = viewModel::importBuildStepScript,
                     onMoveStep = viewModel::moveBuildStep,
                     onRemoveStep = viewModel::removeBuildStep,
+                    onSavePreset = viewModel::saveBuildPreset,
+                    onApplyPreset = viewModel::applyBuildPreset,
+                    onDeletePreset = viewModel::deleteBuildPreset,
                 )
             }
 

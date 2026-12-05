@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
@@ -56,6 +57,7 @@ fun CompilePage(
     onPickHook: () -> Unit,
     onClearHook: () -> Unit,
     onToggleSkipAk3: (Boolean) -> Unit,
+    onSelectPreset: (String?) -> Unit,
     onStartBuild: () -> Unit,
     onCancelBuild: () -> Unit,
     modifier: Modifier = Modifier,
@@ -63,6 +65,7 @@ fun CompilePage(
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var presetDialog by remember { mutableStateOf(false) }
     LaunchedEffect(state.building) {
         while (state.building) {
             now = System.currentTimeMillis()
@@ -290,6 +293,20 @@ fun CompilePage(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val selectedPreset = state.buildPresets.firstOrNull { it.id == state.selectedPresetId }
+            Text(
+                text = stringResource(R.string.preset_current) + ": " +
+                    (selectedPreset?.name ?: stringResource(R.string.preset_none)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(8.dp))
+            TextButton(onClick = { presetDialog = true }, enabled = !state.building) {
+                Text(stringResource(R.string.preset_choose))
+            }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = onStartBuild, enabled = !state.building) {
                 Text(
                     stringResource(
@@ -389,6 +406,44 @@ fun CompilePage(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 24.dp),
         )
+
+        if (presetDialog) {
+            AlertDialog(
+                onDismissRequest = { presetDialog = false },
+                title = { Text(stringResource(R.string.preset_choose)) },
+                text = {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = state.selectedPresetId == null,
+                                onClick = {
+                                    onSelectPreset(null)
+                                    presetDialog = false
+                                },
+                            )
+                            Text(stringResource(R.string.preset_none))
+                        }
+                        state.buildPresets.forEach { preset ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = state.selectedPresetId == preset.id,
+                                    onClick = {
+                                        onSelectPreset(preset.id)
+                                        presetDialog = false
+                                    },
+                                )
+                                Text(preset.name)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { presetDialog = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
+        }
     }
 }
 

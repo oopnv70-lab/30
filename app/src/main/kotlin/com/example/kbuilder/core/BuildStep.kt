@@ -23,7 +23,7 @@ object BuildSteps {
         id = "compile",
         label = "编译内核",
         kind = "compile",
-        movable = false,
+        movable = true,
         removable = false,
     )
 
@@ -32,7 +32,7 @@ object BuildSteps {
         compileStep,
     )
 
-    /** 读取步骤；编译卡片始终固定在最后。 */
+    /** 读取步骤；编译卡不再固定末尾，顺序即执行顺序。 */
     fun load(context: Context): List<BuildStep> {
         val file = File(context.filesDir, FILE)
         val parsed = if (!file.exists()) {
@@ -55,9 +55,8 @@ object BuildSteps {
             }
         }
         if (parsed.isEmpty()) return default()
-        val others = parsed.filterNot { it.isCompile }.toMutableList()
-        others += parsed.firstOrNull { it.isCompile } ?: compileStep
-        return others
+        // 旧数据可能没有编译卡，补一个在末尾，避免无法编译
+        return if (parsed.any { it.isCompile }) parsed else parsed + compileStep
     }
 
     fun save(context: Context, steps: List<BuildStep>) {

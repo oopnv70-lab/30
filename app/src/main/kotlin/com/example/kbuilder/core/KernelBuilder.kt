@@ -279,18 +279,40 @@ class KernelBuilder(private val context: Context) {
             |  sh /tmp/kb-hook.sh
             |fi
             """.trimMargin()
-        val stepsBlock = if (options.steps.isNotEmpty()) {
-            options.steps.filterNot { it.isCompile }.mapNotNull { step ->
-                when {
-                    step.kind == "sukisu" -> sukisuBlock
-                    step.scriptPath != null -> "echo \"==> 执行构建步骤：${step.label}\"\nsh /tmp/kb-step-${step.id}.sh"
-                    else -> null
-                }
-            }.joinToString("\n")
+        // 编译卡可在任意位置：它之前的卡片在编译前执行，之后的卡片在编译完成后执行
+        val compileIndex = options.steps.indexOfFirst { it.isCompile }
+            .let { if (it < 0) options.steps.size else it }
+        fun stepBlock(step: BuildStep, allowSukisu: Boolean): String? = when {
+            step.kind == "sukisu" && allowSukisu -> sukisuBlock
+            step.scriptPath != null ->
+                "echo \"==> 执行构建步骤：${step.label}\"\nsh /tmp/kb-step-${step.id}.sh"
+            else -> null
+        }
+        val preStepsBlock = if (options.steps.isNotEmpty()) {
+            options.steps.take(compileIndex)
+                .mapNotNull { stepBlock(it, allowSukisu = true) }
+                .joinToString("\n")
         } else {
             ""
         }
-        val scopeBlocks = if (options.steps.isNotEmpty()) stepsBlock else hookBlock + sukisuBlock
+        val afterBuildBlock = if (options.steps.isNotEmpty()) {
+            val post = options.steps.drop(compileIndex + 1)
+            val ignoredSukisu = post.any { it.kind == "sukisu" }
+            val scripts = post.filterNot { it.kind == "sukisu" }
+                .mapNotNull { stepBlock(it, allowSukisu = false) }
+                .joinToString("\n")
+            listOf(
+                if (ignoredSukisu) {
+                    "echo \"警告：编译后的 SukiSU 卡片已忽略（SukiSU 必须在编译前集成）\""
+                } else {
+                    ""
+                },
+                scripts,
+            ).filter { it.isNotBlank() }.joinToString("\n")
+        } else {
+            ""
+        }
+        val scopeBlocks = if (options.steps.isNotEmpty()) preStepsBlock else hookBlock + sukisuBlock
         return """
             #!/bin/sh
             set -e
@@ -349,6 +371,7 @@ class KernelBuilder(private val context: Context) {
             $ltoBlock
             echo "==> 编译 ${options.target.fileName}（-j${options.jobs}）"
             make O=out ARCH=arm64 $llvm $py -j${options.jobs} ${options.target.fileName}
+            $afterBuildBlock
             echo "BUILD_OK"
         """.trimIndent()
     }

@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.kbuilder.KbuilderApplication.Companion.KEY_LANGUAGE
 import com.example.kbuilder.KbuilderApplication.Companion.PREFS
 import com.example.kbuilder.core.AnyKernel3Packer
+import com.example.kbuilder.core.BuildPreset
+import com.example.kbuilder.core.BuildPresets
 import com.example.kbuilder.core.BuildStep
 import com.example.kbuilder.core.BuildSteps
 import com.example.kbuilder.core.BuildTarget
@@ -100,6 +102,8 @@ data class HomeUiState(
     val terminalOutput: String = "",
     val terminalRunning: Boolean = false,
     val buildSteps: List<BuildStep> = emptyList(),
+    val buildPresets: List<BuildPreset> = emptyList(),
+    val selectedPresetId: String? = null,
     val stepMessage: String? = null,
     val hookScriptPath: String? = null,
     val hookScriptName: String? = null,
@@ -235,6 +239,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     readyTargets = readySources,
                     targets = targets,
                     buildSteps = steps,
+                    buildPresets = BuildPresets.load(getApplication()),
                     customSources = resolved,
                     sourceGroups = allGroups,
                     kernelDownloaded = readySources.contains("aosp:${branch.id}"),
@@ -750,7 +755,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val ctx = getApplication<Application>()
         val steps = _state.value.buildSteps.toMutableList()
         if (from !in steps.indices || to !in steps.indices) return
-        if (steps[from].isCompile || steps[to].isCompile) return
         val item = steps.removeAt(from)
         steps.add(to, item)
         BuildSteps.save(ctx, steps)
@@ -763,6 +767,54 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         BuildSteps.save(ctx, steps)
         runCatching { File(ctx.filesDir, "step-scripts/$id.sh").delete() }
         _state.update { it.copy(buildSteps = steps) }
+    }
+
+    /** 把当前卡片列表保存为命名配置；同名配置直接覆盖。 */
+    fun saveBuildPreset(name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val ctx = getApplication<Application>()
+        val presets = _state.value.buildPresets.toMutableList()
+        val index = presets.indexOfFirst { it.name == clean }
+        val preset = if (index >= 0) {
+            presets[index].copy(steps = _state.value.buildSteps)
+        } else {
+            BuildPreset("preset-${System.currentTimeMillis()}", clean, _state.value.buildSteps)
+        }
+        if (index >= 0) presets[index] = preset else presets.add(preset)
+        BuildPresets.save(ctx, presets)
+        _state.update { it.copy(buildPresets = presets, stepMessage = "已保存配置：$clean") }
+    }
+
+    fun deleteBuildPreset(id: String) {
+        val ctx = getApplication<Application>()
+        val presets = _state.value.buildPresets.filterNot { it.id == id }
+        BuildPresets.save(ctx, presets)
+        _state.update {
+            it.copy(
+                buildPresets = presets,
+                selectedPresetId = if (it.selectedPresetId == id) null else it.selectedPresetId,
+            )
+        }
+    }
+
+    /** 选择编译时使用的配置；null 表示使用当前编辑中的卡片列表。 */
+    fun selectBuildPreset(id: String?) {
+        _state.update { it.copy(selectedPresetId = id) }
+    }
+
+    /** 把配置里的卡片覆盖到当前编辑列表。 */
+    fun applyBuildPreset(id: String) {
+        val preset = _state.value.buildPresets.firstOrNull { it.id == id } ?: return
+        val ctx = getApplication<Application>()
+        BuildSteps.save(ctx, preset.steps)
+        _state.update {
+            it.copy(
+                buildSteps = preset.steps,
+                selectedPresetId = id,
+                stepMessage = "已应用配置：${preset.name}",
+            )
+        }
     }
 
     /** 按目标内核版本推断 pahole 最低要求（1.26 → 126）：6.12 起 GKI 配置超过 1.25 的 4096 上限。 */
@@ -985,7 +1037,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     disableLto = current.disableLto,
                     integrateSukisu = current.integrateSukisu,
                     hookScript = current.hookScriptPath?.let { File(it) },
-                    steps = current.buildSteps,
+                    steps = current.buildPresets.firstOrNull { it.id == current.selectedPresetId }?.steps
+                        ?: current.buildSteps,
                     paholeMinimum = paholeMinimum(current.compileTarget),
                 ),
             ) { line ->

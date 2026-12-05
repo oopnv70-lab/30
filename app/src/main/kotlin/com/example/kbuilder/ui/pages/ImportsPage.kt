@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,6 +48,9 @@ fun ImportsPage(
     onImportStep: (String, Uri) -> Unit,
     onMoveStep: (Int, Int) -> Unit,
     onRemoveStep: (String) -> Unit,
+    onSavePreset: (String) -> Unit,
+    onApplyPreset: (String) -> Unit,
+    onDeletePreset: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var pendingStepId by remember { mutableStateOf<String?>(null) }
@@ -57,6 +62,9 @@ fun ImportsPage(
     var dragId by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val itemHeightPx = with(LocalDensity.current) { 96.dp.toPx() }
+    var addDialog by remember { mutableStateOf(false) }
+    var saveDialog by remember { mutableStateOf(false) }
+    var presetName by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
@@ -127,9 +135,9 @@ fun ImportsPage(
                         )
                         if (step.isCompile) {
                             Text(
-                                text = stringResource(R.string.step_fixed),
+                                text = stringResource(R.string.step_compile_tag),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         } else {
                             TextButton(
@@ -140,10 +148,10 @@ fun ImportsPage(
                             ) {
                                 Text(stringResource(R.string.step_import))
                             }
-                            if (step.removable) {
-                                TextButton(onClick = { onRemoveStep(step.id) }) {
-                                    Text(stringResource(R.string.step_remove))
-                                }
+                        }
+                        if (step.removable) {
+                            TextButton(onClick = { onRemoveStep(step.id) }) {
+                                Text(stringResource(R.string.step_remove))
                             }
                         }
                     }
@@ -161,17 +169,112 @@ fun ImportsPage(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onAddStep("susfs") }) {
-                Text(stringResource(R.string.step_add_susfs))
+            Button(onClick = { addDialog = true }) {
+                Text(stringResource(R.string.step_add_card))
             }
-            Button(onClick = { onAddStep("kpm") }) {
-                Text(stringResource(R.string.step_add_kpm))
-            }
-            Button(onClick = { onAddStep("custom") }) {
-                Text(stringResource(R.string.step_add_custom))
+            TextButton(onClick = { saveDialog = true }) {
+                Text(stringResource(R.string.preset_save))
             }
         }
+
+        if (state.buildPresets.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.preset_list_title),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            state.buildPresets.forEach { preset ->
+                val inUse = preset.id == state.selectedPresetId
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(preset.name, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = stringResource(R.string.preset_card_count, preset.steps.size),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (inUse) {
+                            Text(
+                                text = stringResource(R.string.preset_in_use),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        TextButton(onClick = { onApplyPreset(preset.id) }) {
+                            Text(stringResource(R.string.preset_apply))
+                        }
+                        TextButton(onClick = { onDeletePreset(preset.id) }) {
+                            Text(stringResource(R.string.preset_delete))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (addDialog) {
+        AlertDialog(
+            onDismissRequest = { addDialog = false },
+            title = { Text(stringResource(R.string.step_add_card_title)) },
+            text = {
+                Column {
+                    listOf(
+                        "sukisu" to R.string.step_kind_sukisu,
+                        "susfs" to R.string.step_kind_susfs,
+                        "kpm" to R.string.step_kind_kpm,
+                        "custom" to R.string.step_kind_custom,
+                    ).forEach { (kind, labelRes) ->
+                        TextButton(
+                            onClick = {
+                                onAddStep(kind)
+                                addDialog = false
+                            },
+                        ) {
+                            Text(stringResource(labelRes))
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+        )
+    }
+
+    if (saveDialog) {
+        AlertDialog(
+            onDismissRequest = { saveDialog = false },
+            title = { Text(stringResource(R.string.preset_save_title)) },
+            text = {
+                OutlinedTextField(
+                    value = presetName,
+                    onValueChange = { presetName = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.preset_name)) },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onSavePreset(presetName)
+                        presetName = ""
+                        saveDialog = false
+                    },
+                    enabled = presetName.isNotBlank(),
+                ) {
+                    Text(stringResource(R.string.preset_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { saveDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
