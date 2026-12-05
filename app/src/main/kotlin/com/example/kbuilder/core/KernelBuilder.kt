@@ -418,12 +418,28 @@ class KernelBuilder(private val context: Context) {
               cd kernel
             fi
             mkdir -p out
+            if [ ! -d arch/arm64/configs ]; then
+              echo "错误：源码缺少 arch/arm64/configs，可能不是内核源码根目录"
+              ls -la . 2>/dev/null | head -10 || true
+              exit 1
+            fi
             DEFCONFIG=${options.defconfig}
             if [ ! -f "arch/arm64/configs/${'$'}DEFCONFIG" ]; then
               if [ -f arch/arm64/configs/gki_defconfig ]; then
                 DEFCONFIG=gki_defconfig
               elif [ -f arch/arm64/configs/defconfig ]; then
                 DEFCONFIG=defconfig
+              else
+                # 厂商内核常把配置放在 vendor/ 子目录或自定义名字下，取第一个 *defconfig
+                FOUND=${'$'}(find arch/arm64/configs -type f -name '*defconfig' 2>/dev/null | head -1)
+                if [ -n "${'$'}FOUND" ]; then
+                  DEFCONFIG=${'$'}{FOUND#arch/arm64/configs/}
+                  echo "==> 未找到 gki_defconfig/defconfig，改用 ${'$'}DEFCONFIG"
+                else
+                  echo "错误：arch/arm64/configs 下没有可用的 defconfig"
+                  find arch/arm64/configs -type f 2>/dev/null | head -20
+                  exit 1
+                fi
               fi
             fi
             echo "==> 配置 ${'$'}DEFCONFIG"
