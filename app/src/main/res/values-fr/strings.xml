@@ -23,8 +23,11 @@
     <string name="step_rename">Renommer</string>
     <string name="step_rename_title">Renommer la carte</string>
     <string name="step_ak3_label">Empaquetage AnyKernel3</string>
+    <string name="step_ak3_plain_hint">L\'option « Ne pas empaqueter AnyKernel3 » est activée sur la page de compilation ; seul un zip simple sera généré. Désactivez-la pour créer un zip flashable</string>
     <string name="step_ak3_hint">Empaquette un zip flashable après la compilation ; déplaçable, les autres cartes peuvent passer avant ou après</string>
     <string name="step_fixed">Fixe</string>
+    <string name="step_builtin">Intégré</string>
+    <string name="step_sukisu_builtin_hint">Intégration interne, aucun script requis ; CONFIG_KSU est activé avant la compilation</string>
     <string name="preset_save">Enregistrer le préréglage</string>
     <string name="preset_save_title">Enregistrer les cartes actuelles comme préréglage</string>
     <string name="preset_name">Nom du préréglage</string>

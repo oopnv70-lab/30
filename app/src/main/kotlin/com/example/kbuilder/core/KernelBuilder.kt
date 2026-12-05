@@ -347,10 +347,12 @@ class KernelBuilder(private val context: Context) {
             val scripts = post.filterNot { it.kind == "sukisu" }
                 .mapNotNull { stepBlock(it, allowSukisu = false) }
                 .joinToString("\n")
-            val ak3Warning = if (ak3Index >= 0 && ak3Index < compileIndex) {
-                "echo \"警告：AnyKernel3 打包卡位于编译之前，位置无效，打包仍在编译完成后执行\""
-            } else {
-                ""
+            val ak3Warning = when {
+                ak3Index >= 0 && ak3Index < compileIndex ->
+                    "echo \"警告：AnyKernel3 打包卡位于编译之前，位置无效，打包仍在编译完成后执行\""
+                options.steps.count { it.isAk3 } > 1 ->
+                    "echo \"警告：存在多张 AnyKernel3 打包卡，只有第一张生效，其余忽略\""
+                else -> ""
             }
             listOf(
                 ak3Warning,

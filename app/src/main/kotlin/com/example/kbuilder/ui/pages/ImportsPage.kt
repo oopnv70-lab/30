@@ -164,13 +164,21 @@ fun ImportsPage(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         } else {
-                            TextButton(
-                                onClick = {
-                                    pendingStepId = step.id
-                                    picker.launch(arrayOf("*/*"))
-                                },
-                            ) {
-                                Text(stringResource(R.string.step_import))
+                            if (step.kind == "sukisu") {
+                                Text(
+                                    text = stringResource(R.string.step_builtin),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                TextButton(
+                                    onClick = {
+                                        pendingStepId = step.id
+                                        picker.launch(arrayOf("*/*"))
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.step_import))
+                                }
                             }
                             if (step.renamable) {
                                 TextButton(
@@ -191,7 +199,12 @@ fun ImportsPage(
                     }
                     val info = when {
                         step.isCompile -> stringResource(R.string.step_compile_hint)
-                        step.isAk3 -> stringResource(R.string.step_ak3_hint)
+                        step.isAk3 -> if (state.skipAk3) {
+                            stringResource(R.string.step_ak3_plain_hint)
+                        } else {
+                            stringResource(R.string.step_ak3_hint)
+                        }
+                        step.kind == "sukisu" -> stringResource(R.string.step_sukisu_builtin_hint)
                         step.scriptPath != null -> File(step.scriptPath).name
                         else -> stringResource(R.string.step_not_imported)
                     }

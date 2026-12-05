@@ -713,7 +713,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             compileIndex.coerceAtLeast(0)
         }
-        steps.add(insertAt.coerceAtMost(steps.size), BuildStep(id, label, kind))
+        steps.add(
+            insertAt.coerceAtMost(steps.size),
+            BuildStep(id, label, kind, removable = kind != "ak3"),
+        )
         BuildSteps.save(ctx, steps)
         _state.update { it.copy(buildSteps = steps) }
     }
@@ -826,10 +829,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun applyBuildPreset(id: String) {
         val preset = _state.value.buildPresets.firstOrNull { it.id == id } ?: return
         val ctx = getApplication<Application>()
-        BuildSteps.save(ctx, preset.steps)
+        // 旧预设可能缺固定卡：编译卡补末尾，打包卡补在编译卡之后
+        val steps = preset.steps.toMutableList()
+        if (steps.none { it.isCompile }) steps.add(BuildSteps.compileStep)
+        if (steps.none { it.isAk3 }) {
+            val ci = steps.indexOfFirst { it.isCompile }
+            steps.add((ci + 1).coerceIn(0, steps.size), BuildSteps.ak3Step)
+        }
+        BuildSteps.save(ctx, steps)
         _state.update {
             it.copy(
-                buildSteps = preset.steps,
+                buildSteps = steps,
                 selectedPresetId = id,
                 stepMessage = "已应用配置：${preset.name}",
             )

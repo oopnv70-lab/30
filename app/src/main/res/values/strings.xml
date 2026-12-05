@@ -23,8 +23,11 @@
     <string name="step_rename">改名</string>
     <string name="step_rename_title">重命名卡片</string>
     <string name="step_ak3_label">AnyKernel3 打包</string>
+    <string name="step_ak3_plain_hint">当前编译页已开启「不打包 AnyKernel3」，实际只会生成普通压缩包；要生成刷机包请关闭该开关</string>
     <string name="step_ak3_hint">编译完成后打包成刷机包；可拖动位置，其他卡片可排在它前后</string>
     <string name="step_fixed">固定</string>
+    <string name="step_builtin">内置</string>
+    <string name="step_sukisu_builtin_hint">内置集成，无需脚本；编译前自动启用 CONFIG_KSU</string>
     <string name="preset_save">保存为配置</string>
     <string name="preset_save_title">保存当前卡片为配置</string>
     <string name="preset_name">配置名称</string>
