@@ -109,6 +109,50 @@ class ToolchainInstaller(private val context: Context) {
             if command -v dpkg >/dev/null 2>&1; then
               dpkg --configure -a >/dev/null 2>&1 || true
             fi
+
+            # pahole 版本不足时源码编译安装（6.12 需要 >=1.26，发行版只到 1.25）
+            ensure_pahole() {
+              need="$1"
+              prefix="$2"
+              if [ -n "$prefix" ] && [ -x "$prefix/usr/bin/pahole" ]; then
+                cur=$("$prefix/usr/bin/pahole" --version 2>/dev/null | sed -E 's/v([0-9]+)\.([0-9]+).*/\1\2/')
+              else
+                cur=$(pahole --version 2>/dev/null | sed -E 's/v([0-9]+)\.([0-9]+).*/\1\2/')
+              fi
+              if [ -n "$cur" ] && [ "$cur" -ge "$need" ]; then
+                echo "pahole 版本 $cur 满足要求（>= $need）"
+                return 0
+              fi
+              echo "pahole 版本不足（${cur:-未安装} < $need），源码编译安装"
+              if command -v apt-get >/dev/null 2>&1; then
+                apt-get install -y cmake git libbpf-dev libelf-dev libdw-dev zlib1g-dev build-essential >/dev/null 2>&1 || true
+              elif command -v apk >/dev/null 2>&1; then
+                apk add --no-cache cmake git libbpf-dev elfutils-dev zlib-dev build-base >/dev/null 2>&1 || true
+              fi
+              rm -rf /tmp/dwarves
+              git clone --depth 1 --branch v1.26 https://github.com/acmel/dwarves.git /tmp/dwarves >/dev/null 2>&1 || \
+                git clone --depth 1 https://github.com/acmel/dwarves.git /tmp/dwarves >/dev/null 2>&1 || true
+              if [ ! -d /tmp/dwarves ]; then
+                echo "错误：pahole 源码下载失败"
+                return 1
+              fi
+              mkdir -p /tmp/dwarves/build
+              cd /tmp/dwarves/build || return 1
+              if cmake -DCMAKE_BUILD_TYPE=Release .. >/dev/null 2>&1 && make -j2 >/dev/null 2>&1 && make install >/dev/null 2>&1; then
+                rc=0
+              else
+                rc=1
+              fi
+              ldconfig 2>/dev/null || true
+              cd / >/dev/null 2>&1
+              rm -rf /tmp/dwarves
+              if [ "$rc" -ne 0 ]; then
+                echo "错误：pahole 编译安装失败"
+                return 1
+              fi
+              echo "pahole 已安装：$(pahole --version 2>/dev/null)"
+              return 0
+            }
         """.trimIndent()
 
         return header + "\n" + branchBlocks(distroId, branches) + "\necho \"TOOLCHAIN_READY\""
@@ -119,12 +163,12 @@ class ToolchainInstaller(private val context: Context) {
         return branches.mapIndexed { index, branch ->
             val step = index + 1
             val dir = "/root/toolchains/${branch.id}"
-            val packages = if (distroId == "ubuntu") {
+            val packages = if (distroId != "alpine") {
                 Toolchains.debianPackages(branch).joinToString(" ")
             } else {
                 Toolchains.alpinePackages(branch).joinToString(" ")
             }
-            val installCommand = if (distroId == "ubuntu") {
+            val installCommand = if (distroId != "alpine") {
                 """
                 |apt-get update -o Acquire::Retries=3
                 |apt-get install -y --no-install-recommends $packages
@@ -138,9 +182,14 @@ class ToolchainInstaller(private val context: Context) {
                 """.trimMargin()
             }
 
+            val paholeNeed = Toolchains.paholeMinimum(branch)
+            val paholePrefix = if (distroId == "alpine") "$dir" else ""
+
             """
             |echo "PROGRESS $step/$total 开始 ${branch.label}"
             |$installCommand
+            |ensure_pahole $paholeNeed "$paholePrefix" || echo "警告：pahole 未达到 $paholeNeed，编译该分支会失败"
+            |pahole --version 2>/dev/null || true
             |mkdir -p $dir
             |touch $dir/.installed
             |echo "PROGRESS $step/$total 完成 ${branch.label}"

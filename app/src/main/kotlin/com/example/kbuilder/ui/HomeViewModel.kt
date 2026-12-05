@@ -762,6 +762,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(buildSteps = steps) }
     }
 
+    /** 按目标内核版本推断 pahole 最低要求（1.26 → 126）：6.12 起 GKI 配置超过 1.25 的 4096 上限。 */
+    private fun paholeMinimum(target: CompileTarget): Int {
+        val match = Regex("(\\d+)\\.(\\d+)").find(target.label)
+            ?: Regex("(\\d+)\\.(\\d+)").find(target.id)
+            ?: return 125
+        val major = match.groupValues[1].toIntOrNull() ?: return 125
+        val minor = match.groupValues[2].toIntOrNull() ?: return 125
+        return if (major > 6 || (major == 6 && minor >= 12)) 126 else 125
+    }
+
     /** 按总内存限制并行度：内存越大越快，小内存强制降并发。 */
     private fun effectiveJobs(state: HomeUiState): Int {
         val gb = state.totalRamBytes / (1024L * 1024L * 1024L)
@@ -956,6 +966,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     integrateSukisu = current.integrateSukisu,
                     hookScript = current.hookScriptPath?.let { File(it) },
                     steps = current.buildSteps,
+                    paholeMinimum = paholeMinimum(current.compileTarget),
                 ),
             ) { line ->
                 _state.update { state ->

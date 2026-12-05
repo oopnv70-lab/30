@@ -26,6 +26,8 @@ class KernelBuilder(private val context: Context) {
         val hookScript: File?,
         /** 构建步骤卡片（按顺序执行）；非空时忽略 hookScript/integrateSukisu。 */
         val steps: List<BuildStep> = emptyList(),
+        /** pahole 最低版本编码（1.26 → 126），由目标分支决定。 */
+        val paholeMinimum: Int = 125,
     )
 
     data class Outcome(val output: String, val artifact: File)
@@ -181,6 +183,7 @@ class KernelBuilder(private val context: Context) {
 
     private fun buildScript(target: CompileTarget, options: Options): String {
         val llvm = if (target.usesLlvm) "LLVM=1 LLVM_IAS=1" else ""
+        val paholeLabel = "1." + (options.paholeMinimum % 100)
         val toolchain = target.toolchainId?.let { "/root/toolchains/$it" }.orEmpty()
         val sukisuBlock = if (options.integrateSukisu || options.steps.any { it.kind == "sukisu" }) {
             """
@@ -268,29 +271,16 @@ class KernelBuilder(private val context: Context) {
                 apk add --no-cache elfutils-dev || echo "警告：elfutils-dev 安装失败"
               fi
             fi
-            # pahole < 1.26 的 per-CPU 变量硬上限（4096）会让 6.12 的 BTF 生成失败：
-            # FAILED: load BTF from vmlinux: Invalid argument。1.26 起改为动态分配，需源码升级
+            # pahole 版本校验：1.26 在前置的工具链安装阶段装好，这里只检查不自动编译
+            if ! command -v pahole >/dev/null 2>&1; then
+              echo "错误：缺少 pahole，请在设置页重新安装本分支的编译工具"
+              exit 1
+            fi
             PAHOLE_VER=${'$'}(pahole --version 2>/dev/null | sed -E 's/v([0-9]+)\.([0-9]+).*/\1\2/')
-            if [ "${'$'}{PAHOLE_VER:-0}" -lt 126 ]; then
-              echo "==> pahole 版本过低（${'$'}{PAHOLE_VER:-未安装}），升级到 1.26 以修复 per-CPU 变量限制"
-              apt-get install -y cmake git libbpf-dev libelf-dev libdw-dev zlib1g-dev build-essential >/dev/null 2>&1 || true
-              rm -rf /tmp/dwarves
-              git clone --depth 1 --branch v1.26 https://github.com/acmel/dwarves.git /tmp/dwarves >/dev/null 2>&1 || \
-                git clone --depth 1 https://github.com/acmel/dwarves.git /tmp/dwarves >/dev/null 2>&1 || \
-                echo "警告：pahole 源码下载失败，继续使用旧版本（BTF 可能生成失败）"
-              if [ -d /tmp/dwarves ]; then
-                mkdir -p /tmp/dwarves/build && cd /tmp/dwarves/build
-                cmake -DCMAKE_BUILD_TYPE=Release .. >/dev/null 2>&1 && make -j2 >/dev/null 2>&1 && make install >/dev/null 2>&1
-                RC=${'$'}?
-                ldconfig 2>/dev/null || true
-                cd - >/dev/null 2>&1
-                rm -rf /tmp/dwarves
-                if [ ${'$'}RC -eq 0 ]; then
-                  echo "==> pahole 已升级：${'$'}(pahole --version 2>/dev/null)"
-                else
-                  echo "警告：pahole 编译安装失败，继续使用旧版本"
-                fi
-              fi
+            if [ "${PAHOLE_VER:-0}" -lt ${options.paholeMinimum} ]; then
+              echo "错误：pahole 版本不足（当前 ${PAHOLE_VER:-未知}，需要 ${paholeLabel} 或更高）"
+              echo "请在设置页重新安装本分支的编译工具后再编译"
+              exit 1
             fi
             $scopeBlocks
             $ltoBlock

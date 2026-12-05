@@ -17,8 +17,8 @@ enum class KernelBranch(
     val usesLlvm: Boolean,
     val needsPahole: Boolean,
 ) {
-    K5_10("5.10", "5.10", KernelFamily.FAMILY_5, true, false),
-    K5_15("5.15", "5.15", KernelFamily.FAMILY_5, true, false),
+    K5_10("5.10", "5.10", KernelFamily.FAMILY_5, true, true),
+    K5_15("5.15", "5.15", KernelFamily.FAMILY_5, true, true),
     K6_1("6.1", "6.1", KernelFamily.FAMILY_6, true, true),
     K6_6("6.6", "6.6", KernelFamily.FAMILY_6, true, true),
     K6_12("6.12", "6.12", KernelFamily.FAMILY_6, true, true),
@@ -67,4 +67,14 @@ object Toolchains {
 
     fun branchesOf(family: KernelFamily): List<KernelBranch> =
         KernelBranch.entries.filter { it.family == family }
+
+    /**
+     * 各分支对 pahole 的最低要求（1.26 → 126）。
+     * 6.12 的 GKI 配置 per-CPU 变量会超过 pahole 1.25 的 4096 硬上限，必须 ≥1.26；
+     * 6.1/6.6/5.x 用发行版自带的 1.25 即可（pahole-flags.sh 只用到 ≥125 分支）。
+     */
+    fun paholeMinimum(branch: KernelBranch): Int = when (branch) {
+        KernelBranch.K6_12 -> 126
+        else -> 125
+    }
 }
