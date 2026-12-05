@@ -277,8 +277,8 @@ class KernelBuilder(private val context: Context) {
               exit 1
             fi
             PAHOLE_VER=${'$'}(pahole --version 2>/dev/null | sed -E 's/v([0-9]+)\.([0-9]+).*/\1\2/')
-            if [ "${PAHOLE_VER:-0}" -lt ${options.paholeMinimum} ]; then
-              echo "错误：pahole 版本不足（当前 ${PAHOLE_VER:-未知}，需要 ${paholeLabel} 或更高）"
+            if [ "${'$'}{PAHOLE_VER:-0}" -lt ${options.paholeMinimum} ]; then
+              echo "错误：pahole 版本不足（当前 ${'$'}{PAHOLE_VER:-未知}，需要 ${paholeLabel} 或更高）"
               echo "请在设置页重新安装本分支的编译工具后再编译"
               exit 1
             fi
