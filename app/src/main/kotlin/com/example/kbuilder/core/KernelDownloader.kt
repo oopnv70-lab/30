@@ -52,8 +52,8 @@ class KernelDownloader(private val context: Context) {
         mirror: KernelMirror,
         branch: KernelBranch,
         mode: DownloadMode,
-        onLine: (String) -> Unit,
         tag: String? = null,
+        onLine: (String) -> Unit,
     ): Result<File> = runCatching {
         check(rootfs.isDirectory) { "容器尚未部署" }
         check(ContainerManager.shellExists(rootfs)) { "容器缺少 shell" }

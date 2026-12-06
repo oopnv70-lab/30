@@ -85,31 +85,7 @@ fun DownloadPage(
     var customGroup by remember { mutableStateOf("custom") }
 
     LaunchedEffect(showCustomMirrorDialog) {
-        val deleteTarget = pendingDeleteBranch
-    if (deleteTarget != null) {
-        AlertDialog(
-            onDismissRequest = { pendingDeleteBranch = null },
-            title = { Text(stringResource(R.string.delete_source_title)) },
-            text = { Text(stringResource(R.string.delete_source_message, deleteTarget.label)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeleteBranch(deleteTarget)
-                        pendingDeleteBranch = null
-                    },
-                ) {
-                    Text(stringResource(R.string.delete_source))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteBranch = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
-
-    if (showCustomMirrorDialog) {
+        if (showCustomMirrorDialog) {
             customName = state.customMirrorName.orEmpty()
             customUrl = state.customMirrorUrl.orEmpty()
             customBranch = state.customMirrorBranch.orEmpty()
@@ -510,6 +486,30 @@ fun DownloadPage(
             confirmButton = {
                 TextButton(onClick = { showTagDialog = false }) {
                     Text(stringResource(R.string.ok))
+                }
+            },
+        )
+    }
+
+    val deleteTarget = pendingDeleteBranch
+    if (deleteTarget != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDeleteBranch = null },
+            title = { Text(stringResource(R.string.delete_source_title)) },
+            text = { Text(stringResource(R.string.delete_source_message, deleteTarget.label)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteBranch(deleteTarget)
+                        pendingDeleteBranch = null
+                    },
+                ) {
+                    Text(stringResource(R.string.delete_source))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteBranch = null }) {
+                    Text(stringResource(R.string.cancel))
                 }
             },
         )
