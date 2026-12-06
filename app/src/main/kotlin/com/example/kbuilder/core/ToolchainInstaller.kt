@@ -139,11 +139,42 @@ class ToolchainInstaller(private val context: Context) {
               elif command -v apk >/dev/null 2>&1; then
                 apk add --no-cache cmake git libbpf-dev elfutils-dev zlib-dev build-base >/dev/null 2>&1 || true
               fi
-              rm -rf /tmp/dwarves
-              git clone --depth 1 --branch v1.26 https://github.com/acmel/dwarves.git /tmp/dwarves >/dev/null 2>&1 || \
-                git clone --depth 1 https://github.com/acmel/dwarves.git /tmp/dwarves >/dev/null 2>&1 || true
-              if [ ! -d /tmp/dwarves ]; then
+              rm -rf /tmp/dwarves /tmp/dwarves-src.tar.gz /tmp/dwarves-*
+              : > /tmp/pahole-fetch.log
+              # 浅克隆失败多为 GitHub 连接抖动：重试三次，仍失败则退回 tarball 下载
+              for attempt in 1 2 3; do
+                rm -rf /tmp/dwarves
+                if git clone --depth 1 --branch v1.26 https://github.com/acmel/dwarves.git /tmp/dwarves >>/tmp/pahole-fetch.log 2>&1; then
+                  break
+                fi
+                echo "pahole 源码克隆失败（第 ${'$'}attempt 次）"
+                sleep 2
+              done
+              if [ ! -f /tmp/dwarves/CMakeLists.txt ]; then
+                rm -rf /tmp/dwarves
+                for url in \
+                  https://codeload.github.com/acmel/dwarves/tar.gz/refs/tags/v1.26 \
+                  https://github.com/acmel/dwarves/archive/refs/tags/v1.26.tar.gz ; do
+                  rm -rf /tmp/dwarves /tmp/dwarves-src.tar.gz /tmp/dwarves-*/
+                  if command -v aria2c >/dev/null 2>&1; then
+                    aria2c -x4 -s4 -m3 --retry-wait=2 -o dwarves-src.tar.gz -d /tmp "${'$'}url" >>/tmp/pahole-fetch.log 2>&1 || true
+                  else
+                    curl -fL --retry 3 --connect-timeout 15 -o /tmp/dwarves-src.tar.gz "${'$'}url" >>/tmp/pahole-fetch.log 2>&1 || true
+                  fi
+                  if [ -s /tmp/dwarves-src.tar.gz ]; then
+                    # 部分环境（PRoot）不支持 chmod，tar 会报错但内容完整，这里不看退出码
+                    tar -xzf /tmp/dwarves-src.tar.gz -C /tmp >>/tmp/pahole-fetch.log 2>&1 || true
+                    src=${'$'}(find /tmp -maxdepth 1 -type d -name 'dwarves-*' | head -n 1)
+                    if [ -n "${'$'}src" ] && [ -f "${'$'}src/CMakeLists.txt" ]; then
+                      mv "${'$'}src" /tmp/dwarves
+                      break
+                    fi
+                  fi
+                done
+              fi
+              if [ ! -f /tmp/dwarves/CMakeLists.txt ]; then
                 echo "错误：pahole 源码下载失败"
+                tail -n 5 /tmp/pahole-fetch.log 2>/dev/null || true
                 return 1
               fi
               mkdir -p /tmp/dwarves/build
