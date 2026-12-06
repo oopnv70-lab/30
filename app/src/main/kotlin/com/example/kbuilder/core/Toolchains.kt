@@ -55,7 +55,18 @@ object Toolchains {
             "coreutils", "findutils", "grep", "sed", "gawk", "tar", "curl", "aria2",
             "ca-certificates",
         )
-        return base + extras(branch)
+        // 发行版仓库的 dwarves 只有 1.25；需要 ≥1.26 的分支直接走源码编译，
+        // 不先装 1.25 再升级（那是白装一次）。
+        val extras = if (!branch.usesLlvm) {
+            emptyList()
+        } else if (branch.needsPahole && paholeMinimum(branch) >= 126) {
+            llvmPackages
+        } else if (branch.needsPahole) {
+            llvmPackages + listOf("dwarves")
+        } else {
+            llvmPackages
+        }
+        return base + extras
     }
 
     /** 把 4.9 / 6.6 这类内核版本映射到 Android common kernel 的分支名。 */
