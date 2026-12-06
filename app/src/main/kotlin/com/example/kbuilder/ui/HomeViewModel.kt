@@ -207,8 +207,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // 扫描 kbuild 下已存在但未登记的本地源码，纳入编译列表
             val locals = if (device.hasRoot) LocalSourceScanner.scan(rootfs) else emptyList()
             val steps = BuildSteps.load(getApplication())
-            val customs = CustomSource.load(getApplication()).toMutableList()
+            // 清理历史误登记：AOSP 分支由 KernelBranch 管理，不应作为自定义源存在
+            CustomSource.load(getApplication())
+                .filter { it.group == KbuildPaths.SOURCE_AOSP }
+                .forEach { CustomSource.remove(getApplication(), it) }
+            val customs = CustomSource.load(getApplication())
+                .filterNot { it.group == KbuildPaths.SOURCE_AOSP }
+                .toMutableList()
             locals.forEach { (group, name) ->
+                if (group == KbuildPaths.SOURCE_AOSP) return@forEach
                 if (customs.none { it.group == group && it.name == name }) {
                     val src = CustomSource(name, "", "", "local", group)
                     val version = KernelBuilder(getApplication()).detectVersion(src.toTarget())

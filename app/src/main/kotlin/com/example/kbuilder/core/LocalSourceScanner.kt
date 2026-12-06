@@ -14,7 +14,7 @@ object LocalSourceScanner {
     fun scan(rootfs: File): List<Pair<String, String>> {
         val fromArchives = runCatching {
             File(rootfs, "var/kb-archives").listFiles()
-                ?.filter { it.isDirectory }
+                ?.filter { it.isDirectory && it.name != KbuildPaths.SOURCE_AOSP }
                 ?.flatMap { groupDir ->
                     groupDir.listFiles()
                         ?.filter { it.isFile && it.name.endsWith(".tar.gz") }
