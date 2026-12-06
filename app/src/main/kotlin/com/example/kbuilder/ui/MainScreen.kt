@@ -262,6 +262,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onCancelToolchain = viewModel::cancelToolchainInstall,
                     onUninstallToolchain = viewModel::uninstallToolchain,
                     onAddSourceGroup = viewModel::addSourceGroup,
+                    onSetProgressStyle = viewModel::setProgressStyle,
                 )
 
                 tab == AppTab.HOME -> HomePage(
@@ -294,6 +295,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onToggleSkipAk3 = viewModel::setSkipAk3,
                     onSelectPreset = viewModel::selectBuildPreset,
                     onDeleteSource = viewModel::deleteCurrentSource,
+                    onSelectToolchain = viewModel::setToolchainMode,
                     onStartBuild = viewModel::startBuild,
                     onCancelBuild = viewModel::cancelBuild,
                 )

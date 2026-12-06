@@ -64,6 +64,7 @@ fun SettingsPage(
     onCancelToolchain: () -> Unit,
     onUninstallToolchain: (KernelBranch) -> Unit,
     onAddSourceGroup: (String) -> Unit,
+    onSetProgressStyle: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showInstallDialog by remember { mutableStateOf(false) }
@@ -73,6 +74,7 @@ fun SettingsPage(
     var customUrl by remember { mutableStateOf("") }
     var customSha by remember { mutableStateOf("") }
     var showGroupDialog by remember { mutableStateOf(false) }
+    var showProgressDialog by remember { mutableStateOf(false) }
     var groupName by remember { mutableStateOf("") }
     val uriHandler = LocalUriHandler.current
 
@@ -83,6 +85,10 @@ fun SettingsPage(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        TextButton(onClick = { showProgressDialog = true }) {
+            Text(stringResource(R.string.progress_style))
+        }
+
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text(
@@ -141,6 +147,58 @@ fun SettingsPage(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.clickable {
                 uriHandler.openUri("https://github.com/oopnv70-lab/30")
+            },
+        )
+    }
+
+    if (showProgressDialog) {
+        AlertDialog(
+            onDismissRequest = { showProgressDialog = false },
+            title = { Text(stringResource(R.string.progress_style)) },
+            text = {
+                Column {
+                    listOf(
+                        "download_source" to R.string.progress_download_source,
+                        "install_deps" to R.string.progress_install_deps,
+                        "compile" to R.string.progress_compile,
+                        "download_linux" to R.string.progress_download_linux,
+                        "download_container" to R.string.progress_download_container,
+                    ).forEach { (key, labelRes) ->
+                        val current = state.progressStyles[key] ?: "anim"
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { onSetProgressStyle(key, "anim") }) {
+                                Text(
+                                    text = stringResource(R.string.progress_anim),
+                                    color = if (current == "anim") {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            TextButton(onClick = { onSetProgressStyle(key, "bar") }) {
+                                Text(
+                                    text = stringResource(R.string.progress_bar),
+                                    color = if (current == "bar") {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showProgressDialog = false }) {
+                    Text(stringResource(R.string.ok))
+                }
             },
         )
     }
@@ -313,16 +371,20 @@ private fun ToolchainCard(
             }
             Spacer(Modifier.height(8.dp))
             if (state.toolchainInstalling) {
-                LinearProgressIndicator(
-                    progress = {
-                        if (state.toolchainTotal > 0) {
-                            state.toolchainDone.toFloat() / state.toolchainTotal
-                        } else {
-                            0f
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (state.progressStyles["install_deps"] == "bar") {
+                    LinearProgressIndicator(
+                        progress = {
+                            if (state.toolchainTotal > 0) {
+                                state.toolchainDone.toFloat() / state.toolchainTotal
+                            } else {
+                                0f
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = stringResource(

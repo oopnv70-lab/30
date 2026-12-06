@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.example.kbuilder.R
 import com.example.kbuilder.core.CompileTarget
+import com.example.kbuilder.core.KernelBranch
 import com.example.kbuilder.core.ContainerState
 import com.example.kbuilder.ui.HomeUiState
 import kotlinx.coroutines.delay
@@ -56,6 +57,7 @@ fun CompilePage(
     onToggleSkipAk3: (Boolean) -> Unit,
     onSelectPreset: (String?) -> Unit,
     onDeleteSource: () -> Unit,
+    onSelectToolchain: (String, String?) -> Unit,
     onStartBuild: () -> Unit,
     onCancelBuild: () -> Unit,
     modifier: Modifier = Modifier,
@@ -66,6 +68,7 @@ fun CompilePage(
     var presetDialog by remember { mutableStateOf(false) }
     var jobsWarning by remember { mutableStateOf<Int?>(null) }
     var deleteSourceDialog by remember { mutableStateOf(false) }
+    var toolchainDialog by remember { mutableStateOf(false) }
     LaunchedEffect(state.building) {
         while (state.building) {
             now = System.currentTimeMillis()
@@ -105,16 +108,34 @@ fun CompilePage(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    text = "${stringResource(R.string.toolchain_title)}: " +
-                        if (state.installedBranches.isEmpty()) {
-                            stringResource(R.string.toolchain_not_installed)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "${stringResource(R.string.toolchain_title)}: " +
+                            if (state.installedBranches.isEmpty()) {
+                                stringResource(R.string.toolchain_not_installed)
+                            } else {
+                                state.installedBranches.joinToString(", ")
+                            },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(
+                        onClick = { toolchainDialog = true },
+                        enabled = !state.building,
+                    ) {
+                        Text(stringResource(R.string.toolchain_pick))
+                    }
+                    Text(
+                        text = if (state.toolchainMode == "manual") {
+                            state.manualToolchainId ?: stringResource(R.string.toolchain_system)
                         } else {
-                            state.installedBranches.joinToString(", ")
+                            stringResource(R.string.toolchain_auto)
                         },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "${stringResource(R.string.source)}: " +
@@ -304,12 +325,28 @@ fun CompilePage(
             )
             Spacer(Modifier.height(6.dp))
             if (state.building) {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                )
+                if (state.progressStyles["compile"] == "bar") {
+                    LinearProgressIndicator(
+                        progress = {
+                            if (state.buildStageTotal > 0) {
+                                state.buildStageIndex.toFloat() / state.buildStageTotal
+                            } else {
+                                0f
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                    )
+                }
             } else {
                 LinearProgressIndicator(
                     progress = { 1f },
@@ -365,6 +402,61 @@ fun CompilePage(
                     )
                 }
             }
+        }
+
+        if (toolchainDialog) {
+            AlertDialog(
+                onDismissRequest = { toolchainDialog = false },
+                title = { Text(stringResource(R.string.toolchain_pick)) },
+                text = {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = state.toolchainMode == "auto",
+                                onClick = {
+                                    onSelectToolchain("auto", null)
+                                    toolchainDialog = false
+                                },
+                            )
+                            Text(stringResource(R.string.toolchain_auto))
+                        }
+                        Text(
+                            text = stringResource(R.string.toolchain_manual_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        KernelBranch.entries.forEach { branch ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = state.toolchainMode == "manual" &&
+                                        state.manualToolchainId == branch.id,
+                                    onClick = {
+                                        onSelectToolchain("manual", branch.id)
+                                        toolchainDialog = false
+                                    },
+                                )
+                                Text(branch.label)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = state.toolchainMode == "manual" &&
+                                    state.manualToolchainId == null,
+                                onClick = {
+                                    onSelectToolchain("manual", null)
+                                    toolchainDialog = false
+                                },
+                            )
+                            Text(stringResource(R.string.toolchain_system))
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { toolchainDialog = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
         }
 
         if (deleteSourceDialog) {

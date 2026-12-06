@@ -96,6 +96,11 @@ data class HomeUiState(
     val defconfig: String = "defconfig",
     val buildTarget: BuildTarget = BuildTarget.IMAGE,
     val buildJobs: Int = 4,
+    /** auto：按源码版本自动匹配；manual：用户手动指定（null=系统工具链）。 */
+    val toolchainMode: String = "auto",
+    val manualToolchainId: String? = null,
+    /** 各流程进度样式：anim（不定动画）/ bar（确定进度）。 */
+    val progressStyles: Map<String, String> = emptyMap(),
     val disableLto: Boolean = true,
     val skipAk3: Boolean = false,
     val terminalOutput: String = "",
@@ -147,6 +152,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         } + customs.map { it.toTarget() }
 
     companion object {
+        private const val KEY_TOOLCHAIN_MODE = "toolchain_mode"
+        val PROGRESS_KEYS = listOf("download_source", "install_deps", "compile", "download_linux", "download_container")
+        private const val KEY_MANUAL_TOOLCHAIN = "manual_toolchain"
         private const val REQUIRED_STORAGE_BYTES = 20L * 1024L * 1024L * 1024L
         private const val MIN_RAM_BYTES = 8L * 1024L * 1024L * 1024L
         private const val RECOMMENDED_RAM_BYTES = 12L * 1024L * 1024L * 1024L
@@ -239,6 +247,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     targets = targets,
                     buildSteps = steps,
                     buildPresets = BuildPresets.load(getApplication()),
+                    toolchainMode = prefs.getString(KEY_TOOLCHAIN_MODE, "auto") ?: "auto",
+                    manualToolchainId = prefs.getString(KEY_MANUAL_TOOLCHAIN, null),
+                    progressStyles = PROGRESS_KEYS.associateWith {
+                        prefs.getString("progress_$it", "anim") ?: "anim"
+                    },
                     customSources = resolved,
                     sourceGroups = allGroups,
                     kernelDownloaded = readySources.contains("aosp:${branch.id}"),
@@ -666,6 +679,20 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(buildJobs = jobs.coerceIn(1, 16)) }
     }
 
+    fun setProgressStyle(key: String, style: String) {
+        if (key !in PROGRESS_KEYS) return
+        prefs.edit().putString("progress_$key", style).apply()
+        _state.update { it.copy(progressStyles = it.progressStyles + (key to style)) }
+    }
+
+    fun setToolchainMode(mode: String, manualId: String?) {
+        prefs.edit()
+            .putString(KEY_TOOLCHAIN_MODE, mode)
+            .putString(KEY_MANUAL_TOOLCHAIN, manualId)
+            .apply()
+        _state.update { it.copy(toolchainMode = mode, manualToolchainId = manualId) }
+    }
+
     fun setDisableLto(enabled: Boolean) {
         _state.update { it.copy(disableLto = enabled) }
     }
@@ -1079,6 +1106,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     hookScript = current.hookScriptPath?.let { File(it) },
                     steps = buildSteps,
                     paholeMinimum = paholeMinimum(current.compileTarget),
+                    toolchainMode = current.toolchainMode,
+                    manualToolchainId = current.manualToolchainId,
                 ),
             ) { line ->
                 _state.update { state ->

@@ -239,12 +239,27 @@ fun DownloadPage(
 
                 if (state.downloading) {
                     Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                    )
+                    val useBar = state.progressStyles["download_source"] == "bar" ||
+                        state.progressStyles["download_linux"] == "bar"
+                    if (useBar) {
+                        // 从下载日志里取最后一个百分比（aria2/curl 输出），没有则从 0 开始
+                        val pct = Regex("""(\d+)%""").findAll(state.downloadLog)
+                            .lastOrNull()?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                        LinearProgressIndicator(
+                            progress = { (pct / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                        )
+                    }
                 }
 
                 TextButton(

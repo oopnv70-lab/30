@@ -27,6 +27,9 @@ class KernelBuilder(private val context: Context) {
         val steps: List<BuildStep> = emptyList(),
         /** pahole 最低版本编码（1.26 → 126），由目标分支决定。 */
         val paholeMinimum: Int = 125,
+        /** auto：按源码版本自动匹配；manual：使用 manualToolchainId（null=系统工具链）。 */
+        val toolchainMode: String = "auto",
+        val manualToolchainId: String? = null,
     )
 
     data class Outcome(val output: String, val artifact: File)
@@ -365,10 +368,22 @@ class KernelBuilder(private val context: Context) {
         val branch = version?.let { v ->
             KernelBranch.entries.firstOrNull { v == it.id || v.startsWith("${it.id}.") }
         }
-        val toolchainId = branch?.id ?: target.toolchainId
+        val manual = options.toolchainMode == "manual"
+        val toolchainId = if (manual) options.manualToolchainId else (branch?.id ?: target.toolchainId)
         val paholeMin = branch?.let { Toolchains.paholeMinimum(it) } ?: options.paholeMinimum
+        // 手动指定且与识别版本不一致时只警告，不中止（识别可能失败或用户有特殊意图）
+        val mismatchNote = if (manual && branch != null && toolchainId != null && toolchainId != branch.id) {
+            "手动选择的工具链 $toolchainId 与源码版本 ${version ?: "未知"} 可能不匹配，继续编译"
+        } else {
+            ""
+        }
 
-        val (exit, lines) = execute(rootfs, target, buildScript(target, options, toolchainId, paholeMin), onLine)
+        val (exit, lines) = execute(
+            rootfs,
+            target,
+            buildScript(target, options, toolchainId, paholeMin, mismatchNote),
+            onLine,
+        )
 
         ProcessGuard.cleanStale(rootfs)
         // 完整日志落盘，放到外部私有目录，便于用户用文件管理器取出
@@ -390,6 +405,7 @@ class KernelBuilder(private val context: Context) {
         options: Options,
         toolchainId: String?,
         paholeMinimum: Int,
+        mismatchNote: String,
     ): String {
         val llvm = if (target.usesLlvm) "LLVM=1 LLVM_IAS=1" else ""
         // 5.10 的 Makefile 里 PYTHON 默认是 python（老写法），新发行版只提供 python3，必须显式覆盖
@@ -486,6 +502,7 @@ class KernelBuilder(private val context: Context) {
             export TMPDIR=/tmp
             export TERM=dumb
             # 按分支隔离的工具链（Alpine 用 apk --root 装到这里）；有就优先于系统工具
+            ${if (mismatchNote.isNotBlank()) "echo \"警告：$mismatchNote\"" else ""}
             TOOLCHAIN='$toolchain'
             if [ -n "${'$'}TOOLCHAIN" ] && [ -d "${'$'}TOOLCHAIN/usr/bin" ]; then
               export PATH="${'$'}TOOLCHAIN/usr/bin:${'$'}TOOLCHAIN/bin:${'$'}PATH"
