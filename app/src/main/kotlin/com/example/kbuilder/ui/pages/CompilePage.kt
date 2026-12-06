@@ -126,15 +126,6 @@ fun CompilePage(
                     ) {
                         Text(stringResource(R.string.toolchain_pick))
                     }
-                    Text(
-                        text = if (state.toolchainMode == "manual") {
-                            state.manualToolchainId ?: stringResource(R.string.toolchain_system)
-                        } else {
-                            stringResource(R.string.toolchain_auto)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

@@ -165,6 +165,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         private const val KEY_TOOLCHAIN_MODE = "toolchain_mode"
+        private const val KEY_JOBS = "build_jobs"
+        private const val KEY_JOBS_MANUAL = "build_jobs_manual"
         val PROGRESS_KEYS = listOf("download_source", "install_deps", "compile", "download_linux", "download_container")
         private const val KEY_CUSTOM_URL = "custom_mirror_url"
         private const val KEY_CUSTOM_BRANCH = "custom_mirror_branch"
@@ -196,6 +198,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // 总内存 ≤ 8 GB 直接阻止；低于 12 GB 照常但提示慢速模式
             val memoryEnough = totalRam == 0L || totalRam > MIN_RAM_BYTES
             val memoryWarning = totalRam in 1 until RECOMMENDED_RAM_BYTES
+            // 用户没有手动选过并发时，默认按内存给推荐值，保证界面显示与实际执行一致
+            val recommendedJobs = when {
+                totalRam >= 16L * 1024L * 1024L * 1024L -> 8
+                totalRam >= 12L * 1024L * 1024L * 1024L -> 4
+                else -> 2
+            }
             val branch = _state.value.toolchainBranch
             val rootfs = ContainerManager.rootfsDir(getApplication())
             val installer = ToolchainInstaller(getApplication())
@@ -269,6 +277,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     readyTargets = readySources,
                     targets = targets,
                     buildSteps = steps,
+                    buildJobs = if (prefs.getBoolean(KEY_JOBS_MANUAL, false)) {
+                        prefs.getInt(KEY_JOBS, recommendedJobs)
+                    } else {
+                        recommendedJobs
+                    },
                     buildPresets = BuildPresets.load(getApplication()),
                     toolchainMode = prefs.getString(KEY_TOOLCHAIN_MODE, "auto") ?: "auto",
                     manualToolchainId = prefs.getString(KEY_MANUAL_TOOLCHAIN, null),
@@ -800,7 +813,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setBuildJobs(jobs: Int) {
-        _state.update { it.copy(buildJobs = jobs.coerceIn(1, 16)) }
+        val clamped = jobs.coerceIn(1, 16)
+        prefs.edit().putInt(KEY_JOBS, clamped).putBoolean(KEY_JOBS_MANUAL, true).apply()
+        _state.update { it.copy(buildJobs = clamped) }
     }
 
     fun setProgressStyle(key: String, style: String) {

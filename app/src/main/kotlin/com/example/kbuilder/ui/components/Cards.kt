@@ -181,17 +181,19 @@ fun ContainerCard(
                 }
             }
 
-            if (state.installing || state.message.isNotEmpty()) {
+            if (state.installing) {
                 Spacer(Modifier.height(8.dp))
                 if (state.progressStyles["download_container"] == "bar") {
                     LinearProgressIndicator(
-                        progress = { if (state.installing) state.progress else 1f },
+                        progress = { state.progress },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
                 Spacer(Modifier.height(4.dp))
+            }
+            if (state.message.isNotEmpty()) {
                 Text(
                     text = state.message,
                     style = MaterialTheme.typography.bodySmall,

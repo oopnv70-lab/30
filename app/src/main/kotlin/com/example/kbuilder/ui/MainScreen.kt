@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -145,6 +146,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
 
     // 系统返回键：在设置页时退回主界面，而不是直接退出应用
     BackHandler(enabled = showSettings) { showSettings = false }
+    BackHandler(enabled = showTerminal) { showTerminal = false }
 
     LaunchedEffect(Unit) { viewModel.refresh() }
 
@@ -209,25 +211,25 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                         selected = tab == AppTab.HOME,
                         onClick = { tab = AppTab.HOME },
                         icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                        label = { Text(stringResource(R.string.nav_home)) },
+                        label = { Text(stringResource(R.string.nav_home), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                     NavigationBarItem(
                         selected = tab == AppTab.DOWNLOAD,
                         onClick = { tab = AppTab.DOWNLOAD },
                         icon = { Icon(Icons.Filled.Download, contentDescription = null) },
-                        label = { Text(stringResource(R.string.nav_download)) },
+                        label = { Text(stringResource(R.string.nav_download), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                     NavigationBarItem(
                         selected = tab == AppTab.COMPILE,
                         onClick = { tab = AppTab.COMPILE },
                         icon = { Icon(Icons.Filled.Build, contentDescription = null) },
-                        label = { Text(stringResource(R.string.nav_compile)) },
+                        label = { Text(stringResource(R.string.nav_compile), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                     NavigationBarItem(
                         selected = tab == AppTab.TASKS,
                         onClick = { tab = AppTab.TASKS },
                         icon = { Icon(Icons.Filled.List, contentDescription = null) },
-                        label = { Text(stringResource(R.string.nav_tasks)) },
+                        label = { Text(stringResource(R.string.nav_tasks), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                 }
             }
