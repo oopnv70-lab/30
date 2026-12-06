@@ -122,18 +122,34 @@ class KernelBuilder(private val context: Context) {
               exit 3
             fi
             cd "$work"
-            if [ ! -f ./Makefile ]; then
-              for sub in kernel common linux; do
-                if [ -f "./${'$'}sub/Makefile" ]; then
-                  echo "==> 内核源码位于 ${'$'}sub/，上移到根目录"
-                  for f in "./${'$'}sub"/* "./${'$'}sub"/.[!.]*; do [ -e "${'$'}f" ] && mv "${'$'}f" .; done
-                  rm -rf "${'$'}sub" external vendor
-                  break
-                fi
-              done
+            # 只认内核顶层 Makefile（含 VERSION 行），避免把厂商/Android 顶层 Makefile 当成内核
+            is_kernel_makefile() { grep -q '^VERSION' "${'$'}1" 2>/dev/null; }
+            if [ ! -f ./Makefile ] || ! is_kernel_makefile ./Makefile; then
+              KROOT=${'$'}(find . -maxdepth 6 -name Makefile \
+                -not -path '*/Documentation/*' -not -path '*/tools/*' \
+                -not -path '*/external/*' | while read f; do
+                  if is_kernel_makefile "${'$'}f"; then
+                    dir=${'$'}(dirname "${'$'}f")
+                    if [ -d "${'$'}dir/arch" ] || [ -d "${'$'}dir/kernel" ]; then
+                      echo "${'$'}dir"
+                      break
+                    fi
+                  fi
+                done | head -n1)
+              if [ -n "${'$'}KROOT" ] && [ "${'$'}KROOT" != "." ]; then
+                echo "==> 内核源码根：${'$'}KROOT，上移到根目录"
+                for f in "${'$'}KROOT"/* "${'$'}KROOT"/.[!.]*; do [ -e "${'$'}f" ] && mv "${'$'}f" .; done
+                rm -rf "${'$'}KROOT"
+              fi
             fi
-            if [ ! -f ./Makefile ]; then lift_makefile; fi
-            [ -f ./Makefile ] || { echo "错误：解压后未找到 Makefile"; exit 1; }
+            if ! is_kernel_makefile ./Makefile; then
+              echo "错误：未找到内核顶层 Makefile（缺少 VERSION 行）"
+              echo "工作目录内容："
+              ls -la | head -20
+              echo "Makefile 头部（若存在）："
+              head -10 Makefile 2>/dev/null || true
+              exit 1
+            fi
             echo "PREPARE_OK"
         """.trimIndent()
         val (exit, _) = execute(rootfs, target, script, onLine)
