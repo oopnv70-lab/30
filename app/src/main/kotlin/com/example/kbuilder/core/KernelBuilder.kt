@@ -196,17 +196,30 @@ class KernelBuilder(private val context: Context) {
         return exit == 0
     }
 
-    /** 一键删除源码：私有目录里的源码包 + 旧解压目录 + 临时工作目录。 */
-    fun deleteSource(rootfs: File, target: CompileTarget) {
+    /**
+     * 一键删除源码：旧解压目录 + 私有目录里的源码包（含旧扁平包）+ 临时工作目录。
+     * 返回 true 仅当旧目录与源码包都已不存在；删除命令失败或超时会返回 false。
+     */
+    fun deleteSource(rootfs: File, target: CompileTarget): Boolean {
         val oldDir = KbuildPaths.hostDir(target.source, target.dir)
-        runCatching {
-            ProcessBuilder("su", "-c", "rm -rf '$oldDir'").start().waitFor(60, TimeUnit.SECONDS)
-        }
-        runCatching {
-            File(rootfs, "var/kb-archives/${target.source}/${target.dir}.tar.gz").delete()
-            File(rootfs, "var/kb-archives/${target.source}-${target.dir}.tar.gz").delete()
-            File(KbuildPaths.WORK_HOST).deleteRecursively()
-        }
+        val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(target.source, target.dir)}"
+        val cmd = "umount '$bindDir' >/dev/null 2>&1 || true; " +
+            "rm -rf '$oldDir' && echo KB_REMOVED"
+        val hostRemoved = runCatching {
+            val process = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            val finished = process.waitFor(60, TimeUnit.SECONDS)
+            if (!finished) process.destroyForcibly()
+            finished && output.contains("KB_REMOVED")
+        }.getOrDefault(false)
+
+        val archive = File(rootfs, "var/kb-archives/${target.source}/${target.dir}.tar.gz")
+        val legacy = File(rootfs, "var/kb-archives/${target.source}-${target.dir}.tar.gz")
+        archive.delete()
+        legacy.delete()
+        File(KbuildPaths.WORK_HOST).deleteRecursively()
+
+        return hostRemoved && !archive.exists() && !legacy.exists()
     }
 
     /** 编译结束（无论成败）删除临时工作目录；私有目录里的源码包保留。 */

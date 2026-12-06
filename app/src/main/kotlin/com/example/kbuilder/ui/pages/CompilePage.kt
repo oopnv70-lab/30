@@ -56,7 +56,7 @@ fun CompilePage(
     onToggleLto: (Boolean) -> Unit,
     onToggleSkipAk3: (Boolean) -> Unit,
     onSelectPreset: (String?) -> Unit,
-    onDeleteSource: () -> Unit,
+    onDeleteSource: (CompileTarget) -> Unit,
     onSelectToolchain: (String, String?) -> Unit,
     onStartBuild: () -> Unit,
     onCancelBuild: () -> Unit,
@@ -67,7 +67,7 @@ fun CompilePage(
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var presetDialog by remember { mutableStateOf(false) }
     var jobsWarning by remember { mutableStateOf<Int?>(null) }
-    var deleteSourceDialog by remember { mutableStateOf(false) }
+    var pendingDeleteTarget by remember { mutableStateOf<CompileTarget?>(null) }
     var toolchainDialog by remember { mutableStateOf(false) }
     LaunchedEffect(state.building) {
         while (state.building) {
@@ -147,15 +147,6 @@ fun CompilePage(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (state.compileTarget.id in state.readyTargets) {
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(
-                            onClick = { deleteSourceDialog = true },
-                            enabled = !state.building,
-                        ) {
-                            Text(stringResource(R.string.delete_source))
-                        }
-                    }
                 }
             }
         }
@@ -187,7 +178,19 @@ fun CompilePage(
                                 onClick = { onSelectBuildTarget(target) },
                                 enabled = !state.building,
                             )
-                            Text(target.label, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = target.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (target.id in state.readyTargets) {
+                                TextButton(
+                                    onClick = { pendingDeleteTarget = target },
+                                    enabled = !state.building && !state.downloading,
+                                ) {
+                                    Text(stringResource(R.string.delete_source))
+                                }
+                            }
                         }
                     }
                 }
@@ -459,23 +462,24 @@ fun CompilePage(
             )
         }
 
-        if (deleteSourceDialog) {
+        val deleteTarget = pendingDeleteTarget
+        if (deleteTarget != null) {
             AlertDialog(
-                onDismissRequest = { deleteSourceDialog = false },
+                onDismissRequest = { pendingDeleteTarget = null },
                 title = { Text(stringResource(R.string.delete_source_title)) },
-                text = { Text(stringResource(R.string.delete_source_message, state.compileTarget.label)) },
+                text = { Text(stringResource(R.string.delete_source_message, deleteTarget.label)) },
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            onDeleteSource()
-                            deleteSourceDialog = false
+                            onDeleteSource(deleteTarget)
+                            pendingDeleteTarget = null
                         },
                     ) {
                         Text(stringResource(R.string.delete_source))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { deleteSourceDialog = false }) {
+                    TextButton(onClick = { pendingDeleteTarget = null }) {
                         Text(stringResource(R.string.cancel))
                     }
                 },

@@ -287,6 +287,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onSaveCustomMirror = viewModel::saveCustomMirror,
                     onScanTags = viewModel::scanTags,
                     onSelectTag = viewModel::selectTag,
+                    onDeleteBranch = viewModel::deleteBranchSource,
                 )
 
                 tab == AppTab.COMPILE -> CompilePage(
@@ -296,7 +297,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onToggleLto = viewModel::setDisableLto,
                     onToggleSkipAk3 = viewModel::setSkipAk3,
                     onSelectPreset = viewModel::selectBuildPreset,
-                    onDeleteSource = viewModel::deleteCurrentSource,
+                    onDeleteSource = viewModel::deleteSource,
                     onSelectToolchain = viewModel::setToolchainMode,
                     onStartBuild = viewModel::startBuild,
                     onCancelBuild = viewModel::cancelBuild,

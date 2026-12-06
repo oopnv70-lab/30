@@ -926,24 +926,50 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(buildSteps = steps) }
     }
 
-    /** 一键删除当前选中源码：工作目录、源码快照与自定义源记录。 */
+    /** 删除当前选中源码。 */
     fun deleteCurrentSource() {
+        deleteSource(_state.value.compileTarget)
+    }
+
+    /** 删除指定源码；编译或下载中拒绝。删除后会验证结果，失败会明确提示。 */
+    fun deleteSource(target: CompileTarget) {
         val current = _state.value
         if (current.building || current.downloading) {
-            _state.update { it.copy(stepMessage = "编译或下载中，无法删除源码") }
+            _state.update { it.copy(downloadLog = "编译或下载中，无法删除源码") }
             return
         }
         val app = getApplication<Application>()
         val rootfs = ContainerManager.rootfsDir(app)
-        val target = current.compileTarget
         viewModelScope.launch(Dispatchers.IO) {
-            KernelBuilder(app).deleteSource(rootfs, target)
+            val ok = KernelBuilder(app).deleteSource(rootfs, target)
             current.customSources
                 .firstOrNull { it.group == target.source && it.name == target.dir }
                 ?.let { CustomSource.remove(app, it) }
             refresh()
-            _state.update { it.copy(stepMessage = "已删除源码：${target.label}") }
+            _state.update {
+                it.copy(
+                    downloadLog = if (ok) {
+                        "已删除源码：${target.label}"
+                    } else {
+                        "删除失败：${target.label} 仍有残留，请重试（确认 root 已授权）"
+                    },
+                )
+            }
         }
+    }
+
+    /** 下载页按分支删除 AOSP 源码。 */
+    fun deleteBranchSource(branch: KernelBranch) {
+        deleteSource(
+            CompileTarget(
+                "aosp:${branch.id}",
+                branch.label,
+                KbuildPaths.SOURCE_AOSP,
+                KbuildPaths.dirName(branch.id),
+                branch.usesLlvm,
+                branch.id,
+            ),
+        )
     }
 
     /** 重命名卡片；编译卡与打包卡不可改名。 */
