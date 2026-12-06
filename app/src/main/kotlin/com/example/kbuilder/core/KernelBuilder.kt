@@ -25,7 +25,7 @@ class KernelBuilder(private val context: Context) {
         val hookScript: File?,
         /** 构建步骤卡片（按顺序执行）；非空时忽略 hookScript。 */
         val steps: List<BuildStep> = emptyList(),
-        /** pahole 最低版本编码（1.26 → 126），由目标分支决定。 */
+        /** pahole 最低版本编码（1.27 → 127），由目标分支决定。 */
         val paholeMinimum: Int = 125,
         /** auto：按源码版本自动匹配；manual：使用 manualToolchainId（null=系统工具链）。 */
         val toolchainMode: String = "auto",
@@ -528,7 +528,7 @@ class KernelBuilder(private val context: Context) {
             fi
             mkdir -p /etc
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\n' > /etc/resolv.conf
-            cd "${KbuildPaths.WORK_INNER}"
+            cd "${KbuildPaths.innerDir(target.source, target.dir)}"
             if [ ! -f Makefile ] && [ -f kernel/Makefile ]; then
               echo "==> 内核源码位于 kernel/ 子目录"
               cd kernel

@@ -59,7 +59,7 @@ object Toolchains {
         // 不先装 1.25 再升级（那是白装一次）。
         val extras = if (!branch.usesLlvm) {
             emptyList()
-        } else if (branch.needsPahole && paholeMinimum(branch) >= 126) {
+        } else if (branch.needsPahole && paholeMinimum(branch) >= 127) {
             llvmPackages
         } else if (branch.needsPahole) {
             llvmPackages + listOf("dwarves")
@@ -84,12 +84,12 @@ object Toolchains {
         KernelBranch.entries.filter { it.family == family }
 
     /**
-     * 各分支对 pahole 的最低要求（1.26 → 126）。
-     * 6.12 的 GKI 配置 per-CPU 变量会超过 pahole 1.25 的 4096 硬上限，必须 ≥1.26；
+     * 各分支对 pahole 的最低要求（1.27 → 127）。
+     * 6.12 的 GKI 配置 per-CPU 变量会超过 4096 硬上限；移除该上限的是 pahole 1.27（1.26 仍有限制），必须 ≥1.27；
      * 6.1/6.6/5.x 用发行版自带的 1.25 即可（pahole-flags.sh 只用到 ≥125 分支）。
      */
     fun paholeMinimum(branch: KernelBranch): Int = when (branch) {
-        KernelBranch.K6_12, KernelBranch.K6_18 -> 126
+        KernelBranch.K6_12, KernelBranch.K6_18 -> 127
         else -> 125
     }
 }

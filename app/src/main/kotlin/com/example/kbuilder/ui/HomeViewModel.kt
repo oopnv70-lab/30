@@ -1056,14 +1056,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** 按目标内核版本推断 pahole 最低要求（1.26 → 126）：6.12 起 GKI 配置超过 1.25 的 4096 上限。 */
+    /** 按目标内核版本推断 pahole 最低要求（1.27 → 127）：6.12 起 GKI 配置超过 4096 上限，1.27 才移除。 */
     private fun paholeMinimum(target: CompileTarget): Int {
         val match = Regex("(\\d+)\\.(\\d+)").find(target.label)
             ?: Regex("(\\d+)\\.(\\d+)").find(target.id)
             ?: return 125
         val major = match.groupValues[1].toIntOrNull() ?: return 125
         val minor = match.groupValues[2].toIntOrNull() ?: return 125
-        return if (major > 6 || (major == 6 && minor >= 12)) 126 else 125
+        return if (major > 6 || (major == 6 && minor >= 12)) 127 else 125
     }
 
     /** 并行度由用户自行选择，不再按内存强制压低；内存差距在 UI 侧弹免责声明提示。 */
