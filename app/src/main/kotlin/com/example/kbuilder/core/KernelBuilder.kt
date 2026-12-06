@@ -528,7 +528,7 @@ class KernelBuilder(private val context: Context) {
             fi
             mkdir -p /etc
             printf 'nameserver 223.5.5.5\nnameserver 119.29.29.29\n' > /etc/resolv.conf
-            cd "${KbuildPaths.innerDir(target.source, target.dir)}"
+            cd "${KbuildPaths.WORK_INNER}"
             if [ ! -f Makefile ] && [ -f kernel/Makefile ]; then
               echo "==> 内核源码位于 kernel/ 子目录"
               cd kernel
