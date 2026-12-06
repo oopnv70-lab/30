@@ -44,6 +44,15 @@
     <string name="progress_anim">Animation</string>
     <string name="progress_bar">Barre de progression</string>
     <string name="ok">OK</string>
+    <string name="mirror_custom">Personnalisé</string>
+    <string name="custom_source_not_set">Non configuré (appuyez sur Modifier)</string>
+    <string name="custom_mirror_edit">Modifier</string>
+    <string name="scan_tags">Choisir la version</string>
+    <string name="tags_scanning">Analyse des versions…</string>
+    <string name="tags_title">Choisir la version</string>
+    <string name="tags_empty">Aucune version trouvée</string>
+    <string name="tag_none">Utiliser la dernière version de la branche</string>
+    <string name="tag_selected">Version sélectionnée</string>
     <string name="preset_save">Enregistrer le préréglage</string>
     <string name="preset_save_title">Enregistrer les cartes actuelles comme préréglage</string>
     <string name="preset_name">Nom du préréglage</string>

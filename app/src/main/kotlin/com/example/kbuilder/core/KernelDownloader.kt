@@ -53,6 +53,7 @@ class KernelDownloader(private val context: Context) {
         branch: KernelBranch,
         mode: DownloadMode,
         onLine: (String) -> Unit,
+        tag: String? = null,
     ): Result<File> = runCatching {
         check(rootfs.isDirectory) { "容器尚未部署" }
         check(ContainerManager.shellExists(rootfs)) { "容器缺少 shell" }
@@ -62,7 +63,7 @@ class KernelDownloader(private val context: Context) {
         val dir = KbuildPaths.dirName(branch.id)
         val inner = File(rootfs, "tmp/kb-fetch-inner.sh")
         inner.parentFile?.mkdirs()
-        inner.writeText(innerScript(mirror, branch, mode, dir))
+        inner.writeText(innerScript(mirror, branch, mode, dir, tag))
         inner.setExecutable(true, false)
 
         val outer = File(context.filesDir, "kb-fetch-outer.sh")
@@ -174,13 +175,14 @@ class KernelDownloader(private val context: Context) {
         branch: KernelBranch,
         mode: DownloadMode,
         dir: String,
+        tag: String?,
     ): String {
         val ackBranch = Toolchains.ackBranch(branch)
         val arch = "/var/kb-archives/${KbuildPaths.SOURCE_AOSP}/$dir.tar.gz"
         val preamble = innerPreamble()
 
         val body = if (mode == DownloadMode.FAST && mirror.supportsArchive) {
-            val url = KernelSources.archiveUrl(mirror, ackBranch)
+            val url = KernelSources.archiveUrl(mirror, ackBranch, tag)
             """
             |# 下载到 /tmp 再移入私有目录；aria2 的 -o 是相对 --dir 的文件名，不能写绝对路径
             |mkdir -p "/var/kb-archives/${KbuildPaths.SOURCE_AOSP}"
@@ -214,7 +216,7 @@ class KernelDownloader(private val context: Context) {
             |mkdir -p "/var/kb-archives/${KbuildPaths.SOURCE_AOSP}"
             |rm -rf /tmp/kb-clone
             |git ${'$'}SSL_VERIFY -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 \
-            |  clone --progress --depth=1 --single-branch -b "$ackBranch" "${mirror.baseUrl}" /tmp/kb-clone
+            |  clone --progress --depth=1 --single-branch -b "${tag ?: ackBranch}" "${mirror.baseUrl}" /tmp/kb-clone
             |test -f /tmp/kb-clone/Makefile || { echo "clone 完成但未找到 Makefile"; rm -rf /tmp/kb-clone; exit 1; }
             |tar -czf "$arch" -C /tmp/kb-clone .
             |rm -rf /tmp/kb-clone

@@ -47,8 +47,12 @@ object KernelSources {
      * 两者解压后的目录层级不同，下载器会按 mirror.id 区分。
      * 只对 supportsArchive 的镜像调用；其余源在 KernelDownloader 里回退 clone。
      */
-    fun archiveUrl(mirror: KernelMirror, ackBranch: String): String = when (mirror.id) {
-        "github" -> "https://github.com/aosp-mirror/kernel_common/archive/refs/heads/$ackBranch.tar.gz"
-        else -> "${mirror.baseUrl}/+archive/refs/heads/$ackBranch.tar.gz"
+    fun archiveUrl(mirror: KernelMirror, ackBranch: String, tag: String? = null): String {
+        val kind = if (tag != null) "tags" else "heads"
+        val ref = tag ?: ackBranch
+        return when (mirror.id) {
+            "github" -> "https://github.com/aosp-mirror/kernel_common/archive/refs/$kind/$ref.tar.gz"
+            else -> "${mirror.baseUrl}/+archive/refs/$kind/$ref.tar.gz"
+        }
     }
 }

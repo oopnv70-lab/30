@@ -281,10 +281,12 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onSelectBranch = viewModel::selectToolchainBranch,
                     onSelectFamily = viewModel::selectFamily,
                     onSelectMode = viewModel::selectDownloadMode,
-                    onDownload = viewModel::downloadKernel,
+                    onDownload = viewModel::startDownload,
                     onTestMirrors = viewModel::testMirrors,
                     onCancelDownload = viewModel::cancelDownload,
-                    onDownloadCustom = viewModel::downloadCustomSource,
+                    onSaveCustomMirror = viewModel::saveCustomMirror,
+                    onScanTags = viewModel::scanTags,
+                    onSelectTag = viewModel::selectTag,
                 )
 
                 tab == AppTab.COMPILE -> CompilePage(

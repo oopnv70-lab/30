@@ -1,6 +1,9 @@
 package com.example.kbuilder.ui
 
 import android.app.Application
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONArray
 import android.content.Context
 import android.os.StatFs
 import androidx.appcompat.app.AppCompatDelegate
@@ -101,6 +104,15 @@ data class HomeUiState(
     val manualToolchainId: String? = null,
     /** 各流程进度样式：anim（不定动画）/ bar（确定进度）。 */
     val progressStyles: Map<String, String> = emptyMap(),
+    /** 自定义下载源（镜像列表里的“自定义”项）。 */
+    val customMirrorUrl: String? = null,
+    val customMirrorBranch: String? = null,
+    val customMirrorType: String = "git",
+    val customMirrorName: String? = null,
+    /** 官方源下选中的小版本 tag（null=分支最新）。 */
+    val selectedTag: String? = null,
+    val availableTags: List<String> = emptyList(),
+    val scanningTags: Boolean = false,
     val disableLto: Boolean = true,
     val skipAk3: Boolean = false,
     val terminalOutput: String = "",
@@ -154,6 +166,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         private const val KEY_TOOLCHAIN_MODE = "toolchain_mode"
         val PROGRESS_KEYS = listOf("download_source", "install_deps", "compile", "download_linux", "download_container")
+        private const val KEY_CUSTOM_URL = "custom_mirror_url"
+        private const val KEY_CUSTOM_BRANCH = "custom_mirror_branch"
+        private const val KEY_CUSTOM_TYPE = "custom_mirror_type"
+        private const val KEY_CUSTOM_NAME = "custom_mirror_name"
         private const val KEY_MANUAL_TOOLCHAIN = "manual_toolchain"
         private const val REQUIRED_STORAGE_BYTES = 20L * 1024L * 1024L * 1024L
         private const val MIN_RAM_BYTES = 8L * 1024L * 1024L * 1024L
@@ -252,6 +268,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     progressStyles = PROGRESS_KEYS.associateWith {
                         prefs.getString("progress_$it", "anim") ?: "anim"
                     },
+                    customMirrorUrl = prefs.getString(KEY_CUSTOM_URL, null),
+                    customMirrorBranch = prefs.getString(KEY_CUSTOM_BRANCH, null),
+                    customMirrorType = prefs.getString(KEY_CUSTOM_TYPE, "git") ?: "git",
+                    customMirrorName = prefs.getString(KEY_CUSTOM_NAME, null),
                     customSources = resolved,
                     sourceGroups = allGroups,
                     kernelDownloaded = readySources.contains("aosp:${branch.id}"),
@@ -281,6 +301,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update {
             it.copy(
                 toolchainBranch = branch,
+                selectedTag = null,
+                availableTags = emptyList(),
                 kernelDownloaded = it.readyTargets.contains("aosp:${branch.id}"),
             )
         }
@@ -390,14 +412,109 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectMirror(id: String) {
-        _state.update { it.copy(mirrorId = id) }
+        _state.update {
+            it.copy(
+                mirrorId = id,
+                selectedTag = if (id == "official") it.selectedTag else null,
+            )
+        }
     }
 
     fun selectDownloadMode(mode: DownloadMode) {
         _state.update { it.copy(downloadMode = mode) }
     }
 
-    fun downloadKernel() {
+    /** 保存自定义下载源配置（只保存，不下载）。 */
+    fun saveCustomMirror(url: String, branch: String, type: String, name: String) {
+        val cleanUrl = url.trim()
+        if (cleanUrl.isEmpty()) return
+        prefs.edit()
+            .putString(KEY_CUSTOM_URL, cleanUrl)
+            .putString(KEY_CUSTOM_BRANCH, branch.trim())
+            .putString(KEY_CUSTOM_TYPE, type)
+            .putString(KEY_CUSTOM_NAME, name.trim())
+            .apply()
+        _state.update {
+            it.copy(
+                customMirrorUrl = cleanUrl,
+                customMirrorBranch = branch.trim(),
+                customMirrorType = type,
+                customMirrorName = name.trim(),
+                mirrorId = "custom",
+                downloadLog = "自定义下载源已保存，点“下载”开始",
+            )
+        }
+    }
+
+    fun selectTag(tag: String?) {
+        _state.update { it.copy(selectedTag = tag) }
+    }
+
+    /** 扫描官方源当前分支的可用小版本 tag（GitHub API）。 */
+    fun scanTags() {
+        val current = _state.value
+        if (current.scanningTags || current.mirrorId != "official") return
+        val ackBranch = Toolchains.ackBranch(current.toolchainBranch)
+        viewModelScope.launch(Dispatchers.IO) {
+            _state.update { it.copy(scanningTags = true, availableTags = emptyList()) }
+            val tags = runCatching {
+                val result = mutableListOf<String>()
+                for (page in 1..3) {
+                    val conn = (URL("https://api.github.com/repos/aosp-mirror/kernel_common/tags?per_page=100&page=$page")
+                        .openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 15000
+                        readTimeout = 20000
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                        setRequestProperty("User-Agent", "KBuilder")
+                    }
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    conn.disconnect()
+                    val arr = JSONArray(body)
+                    if (arr.length() == 0) break
+                    for (i in 0 until arr.length()) {
+                        val name = arr.optJSONObject(i)?.optString("name") ?: continue
+                        if (name.startsWith("$ackBranch-")) result.add(name)
+                    }
+                    if (arr.length() < 100) break
+                }
+                result.distinct().take(80)
+            }.getOrDefault(emptyList())
+            _state.update {
+                it.copy(
+                    scanningTags = false,
+                    availableTags = tags,
+                    downloadLog = if (tags.isEmpty()) {
+                        "没有找到可用小版本，将使用分支最新版本"
+                    } else {
+                        "找到 ${tags.size} 个小版本，可点“选择小版本”查看"
+                    },
+                )
+            }
+        }
+    }
+
+    /** 主下载按钮：自定义源走自定义下载，其余走官方分支（可带小版本 tag）。 */
+    fun startDownload() {
+        val current = _state.value
+        if (current.mirrorId == "custom") {
+            val url = current.customMirrorUrl?.trim().orEmpty()
+            if (url.isEmpty()) {
+                _state.update { it.copy(downloadLog = "请先配置自定义下载源（点“编辑”填写地址）") }
+                return
+            }
+            downloadCustomSource(
+                current.customMirrorName.orEmpty(),
+                url,
+                current.customMirrorBranch.orEmpty(),
+                current.customMirrorType,
+                KbuildPaths.SOURCE_CUSTOM,
+            )
+        } else {
+            downloadKernel(current.selectedTag)
+        }
+    }
+
+    fun downloadKernel(tag: String? = null) {
         val current = _state.value
         if (current.downloading) return
         if (current.containerState != ContainerState.READY) {
@@ -419,7 +536,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val rootfs = ContainerManager.rootfsDir(app)
             val instance = KernelDownloader(app)
             downloader = instance
-            val result = instance.download(rootfs, mirror, branch, mode) { line ->
+            val result = instance.download(rootfs, mirror, branch, mode, tag = tag) { line ->
                 _state.update {
                     it.copy(downloadLog = (it.downloadLog + "\n" + line).takeLast(8000))
                 }

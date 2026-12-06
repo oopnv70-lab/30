@@ -27,6 +27,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,17 +67,29 @@ fun DownloadPage(
     onDownload: () -> Unit,
     onTestMirrors: () -> Unit,
     onCancelDownload: () -> Unit,
-    onDownloadCustom: (String, String, String, String, String) -> Unit,
+    onSaveCustomMirror: (String, String, String, String) -> Unit,
+    onScanTags: () -> Unit,
+    onSelectTag: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    var showCustomDialog by remember { mutableStateOf(false) }
+    var showCustomMirrorDialog by remember { mutableStateOf(false) }
+    var showTagDialog by remember { mutableStateOf(false) }
     var customName by remember { mutableStateOf("") }
     var customUrl by remember { mutableStateOf("") }
     var customBranch by remember { mutableStateOf("") }
     var customType by remember { mutableStateOf("git") }
     var customGroup by remember { mutableStateOf("custom") }
+
+    LaunchedEffect(showCustomMirrorDialog) {
+        if (showCustomMirrorDialog) {
+            customName = state.customMirrorName.orEmpty()
+            customUrl = state.customMirrorUrl.orEmpty()
+            customBranch = state.customMirrorBranch.orEmpty()
+            customType = state.customMirrorType
+        }
+    }
 
     Column(
         modifier = modifier
@@ -172,6 +185,37 @@ fun DownloadPage(
                     }
                 }
 
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !state.downloading) { onSelectMirror("custom") }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = state.mirrorId == "custom",
+                        onClick = { onSelectMirror("custom") },
+                        enabled = !state.downloading,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.mirror_custom),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = state.customMirrorUrl ?: stringResource(R.string.custom_source_not_set),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(
+                        onClick = { showCustomMirrorDialog = true },
+                        enabled = !state.downloading,
+                    ) {
+                        Text(stringResource(R.string.custom_mirror_edit))
+                    }
+                }
+
                 TextButton(
                     onClick = onTestMirrors,
                     enabled = !state.testingMirrors && !state.downloading,
@@ -212,6 +256,31 @@ fun DownloadPage(
                 )
 
                 Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = {
+                            showTagDialog = true
+                            if (state.availableTags.isEmpty()) onScanTags()
+                        },
+                        enabled = state.mirrorId == "official" && !state.scanningTags && !state.downloading,
+                    ) {
+                        Text(
+                            if (state.scanningTags) {
+                                stringResource(R.string.tags_scanning)
+                            } else {
+                                stringResource(R.string.scan_tags)
+                            },
+                        )
+                    }
+                    state.selectedTag?.let { tag ->
+                        Text(
+                            text = "${stringResource(R.string.tag_selected)}: $tag",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+
                 Text(
                     text = stringResource(
                         if (state.kernelDownloaded) R.string.kernel_ready else R.string.not_selected,
@@ -262,12 +331,6 @@ fun DownloadPage(
                     }
                 }
 
-                TextButton(
-                    onClick = { showCustomDialog = true },
-                    enabled = !state.downloading,
-                ) {
-                    Text(stringResource(R.string.custom_source))
-                }
 
                 if (state.downloadLog.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
@@ -310,10 +373,10 @@ fun DownloadPage(
         )
     }
 
-    if (showCustomDialog) {
+    if (showCustomMirrorDialog) {
         AlertDialog(
-            onDismissRequest = { showCustomDialog = false },
-            title = { Text(stringResource(R.string.custom_source)) },
+            onDismissRequest = { showCustomMirrorDialog = false },
+            title = { Text(stringResource(R.string.mirror_custom)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -359,43 +422,62 @@ fun DownloadPage(
                             singleLine = true,
                         )
                     }
-                    Text(
-                        text = stringResource(R.string.source_group),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    state.sourceGroups.forEach { group ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { customGroup = group.id }
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = customGroup == group.id,
-                                onClick = { customGroup = group.id },
-                            )
-                            Text(group.label, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
                 }
             },
             confirmButton = {
                 TextButton(
                     enabled = customUrl.startsWith("http"),
                     onClick = {
-                        onDownloadCustom(customName, customUrl, customBranch, customType, customGroup)
-                        showCustomDialog = false
+                        onSaveCustomMirror(customUrl, customBranch, customType, customName)
+                        showCustomMirrorDialog = false
                     },
                 ) {
                     Text(stringResource(R.string.save))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCustomDialog = false }) {
+                TextButton(onClick = { showCustomMirrorDialog = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
         )
     }
+
+    if (showTagDialog) {
+        AlertDialog(
+            onDismissRequest = { showTagDialog = false },
+            title = { Text(stringResource(R.string.tags_title)) },
+            text = {
+                Column {
+                    if (state.scanningTags) {
+                        Text(stringResource(R.string.tags_scanning))
+                    } else if (state.availableTags.isEmpty()) {
+                        Text(stringResource(R.string.tags_empty))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = state.selectedTag == null,
+                            onClick = { onSelectTag(null) },
+                        )
+                        Text(stringResource(R.string.tag_none))
+                    }
+                    state.availableTags.forEach { tag ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = state.selectedTag == tag,
+                                onClick = { onSelectTag(tag) },
+                            )
+                            Text(tag, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTagDialog = false }) {
+                    Text(stringResource(R.string.ok))
+                }
+            },
+        )
+    }
+
 }

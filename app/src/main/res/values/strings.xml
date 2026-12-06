@@ -44,6 +44,15 @@
     <string name="progress_anim">动画</string>
     <string name="progress_bar">进度条</string>
     <string name="ok">确定</string>
+    <string name="mirror_custom">自定义</string>
+    <string name="custom_source_not_set">未配置（点编辑填写）</string>
+    <string name="custom_mirror_edit">编辑</string>
+    <string name="scan_tags">选择小版本</string>
+    <string name="tags_scanning">正在扫描可用版本…</string>
+    <string name="tags_title">选择小版本</string>
+    <string name="tags_empty">没有找到可用小版本</string>
+    <string name="tag_none">使用分支最新版本</string>
+    <string name="tag_selected">已选小版本</string>
     <string name="preset_save">保存为配置</string>
     <string name="preset_save_title">保存当前卡片为配置</string>
     <string name="preset_name">配置名称</string>
