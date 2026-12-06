@@ -42,6 +42,7 @@ class AnyKernel3Packer(private val context: Context) {
         val stage = File(context.cacheDir, "ak3-stage")
         stage.deleteRecursively()
         template.copyRecursively(stage, overwrite = true)
+        installArm64Tools(stage)
 
         onProgress("写入通用 anykernel.sh")
         File(stage, "anykernel.sh").writeText(genericAnyKernel(label))
@@ -140,6 +141,21 @@ class AnyKernel3Packer(private val context: Context) {
         dump_boot;
         write_boot;
     """.trimIndent()
+
+    /**
+     * 模板自带 tools 是 32 位 ARM ELF，纯 64 位 recovery（模拟器等）会直接报
+     * "not executable: 32-bit ELF file"，这里用内置的 arm64 版本覆盖。
+     */
+    private fun installArm64Tools(stage: File) {
+        val tools = File(stage, "tools").apply { mkdirs() }
+        listOf("busybox", "magiskboot", "magiskpolicy").forEach { name ->
+            val target = File(tools, name)
+            context.assets.open("ak3-arm64/$name").use { input ->
+                target.outputStream().use { input.copyTo(it) }
+            }
+            target.setExecutable(true, false)
+        }
+    }
 
     private fun zipDirectory(dir: File, out: File) {
         ZipOutputStream(out.outputStream().buffered()).use { zos ->
