@@ -111,8 +111,9 @@ class KernelBuilder(private val context: Context) {
               fi
             }
 
-            rm -rf "$work"
+            # work 是 bind 挂载点，不能删目录本身（Device or resource busy），只清空内容
             mkdir -p "$work"
+            find "$work" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
             if [ -s "$arch" ]; then
               echo "==> 解压源码包到临时目录"
               extract_any "$arch" "$work"
@@ -228,7 +229,8 @@ class KernelBuilder(private val context: Context) {
         runCatching {
             ProcessBuilder(
                 "su", "-c",
-                "umount '$bindDir' >/dev/null 2>&1 || true; rm -rf '${KbuildPaths.WORK_HOST}'",
+                "umount '$bindDir' >/dev/null 2>&1 || umount -l '$bindDir' >/dev/null 2>&1 || true; " +
+                    "rm -rf '${KbuildPaths.WORK_HOST}'",
             ).start().waitFor(60, TimeUnit.SECONDS)
         }
     }
@@ -630,7 +632,7 @@ class KernelBuilder(private val context: Context) {
             HOST='$hostDir'
             BIND='$bindDir'
             pkill -f "chroot ${'$'}ROOTFS" >/dev/null 2>&1 || true
-            umount "${'$'}BIND" >/dev/null 2>&1 || true
+            umount "${'$'}BIND" >/dev/null 2>&1 || umount -l "${'$'}BIND" >/dev/null 2>&1 || true
             mkdir -p "${'$'}HOST" "${'$'}BIND" "${'$'}ROOTFS/dev" "${'$'}ROOTFS/dev/pts" "${'$'}ROOTFS/proc"
             mount --bind /dev "${'$'}ROOTFS/dev" >/dev/null 2>&1 || true
             mount -t devpts devpts "${'$'}ROOTFS/dev/pts" >/dev/null 2>&1 || true
