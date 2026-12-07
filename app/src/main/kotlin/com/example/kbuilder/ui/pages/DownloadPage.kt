@@ -70,14 +70,12 @@ fun DownloadPage(
     onSaveCustomMirror: (String, String, String, String) -> Unit,
     onScanTags: () -> Unit,
     onSelectTag: (String?) -> Unit,
-    onDeleteBranch: (KernelBranch) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var showCustomMirrorDialog by remember { mutableStateOf(false) }
     var showTagDialog by remember { mutableStateOf(false) }
-    var pendingDeleteBranch by remember { mutableStateOf<KernelBranch?>(null) }
     var customName by remember { mutableStateOf("") }
     var customUrl by remember { mutableStateOf("") }
     var customBranch by remember { mutableStateOf("") }
@@ -152,14 +150,6 @@ fun DownloadPage(
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f),
                         )
-                        if (state.readyTargets.contains("aosp:${branch.id}")) {
-                            TextButton(
-                                onClick = { pendingDeleteBranch = branch },
-                                enabled = !state.downloading && !state.building,
-                            ) {
-                                Text(stringResource(R.string.delete_source))
-                            }
-                        }
                     }
                 }
 
@@ -486,30 +476,6 @@ fun DownloadPage(
             confirmButton = {
                 TextButton(onClick = { showTagDialog = false }) {
                     Text(stringResource(R.string.ok))
-                }
-            },
-        )
-    }
-
-    val deleteTarget = pendingDeleteBranch
-    if (deleteTarget != null) {
-        AlertDialog(
-            onDismissRequest = { pendingDeleteBranch = null },
-            title = { Text(stringResource(R.string.delete_source_title)) },
-            text = { Text(stringResource(R.string.delete_source_message, deleteTarget.label)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeleteBranch(deleteTarget)
-                        pendingDeleteBranch = null
-                    },
-                ) {
-                    Text(stringResource(R.string.delete_source))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteBranch = null }) {
-                    Text(stringResource(R.string.cancel))
                 }
             },
         )

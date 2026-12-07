@@ -289,7 +289,6 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onSaveCustomMirror = viewModel::saveCustomMirror,
                     onScanTags = viewModel::scanTags,
                     onSelectTag = viewModel::selectTag,
-                    onDeleteBranch = viewModel::deleteBranchSource,
                 )
 
                 tab == AppTab.COMPILE -> CompilePage(

@@ -113,7 +113,7 @@ data class HomeUiState(
     val selectedTag: String? = null,
     val availableTags: List<String> = emptyList(),
     val scanningTags: Boolean = false,
-    val disableLto: Boolean = false,
+    val disableLto: Boolean = true,
     val skipAk3: Boolean = false,
     val terminalOutput: String = "",
     val terminalRunning: Boolean = false,
@@ -978,20 +978,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         }
-    }
-
-    /** 下载页按分支删除 AOSP 源码。 */
-    fun deleteBranchSource(branch: KernelBranch) {
-        deleteSource(
-            CompileTarget(
-                "aosp:${branch.id}",
-                branch.label,
-                KbuildPaths.SOURCE_AOSP,
-                KbuildPaths.dirName(branch.id),
-                branch.usesLlvm,
-                branch.id,
-            ),
-        )
     }
 
     /** 重命名卡片；编译卡与打包卡不可改名。 */

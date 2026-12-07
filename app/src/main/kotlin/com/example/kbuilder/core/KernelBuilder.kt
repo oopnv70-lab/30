@@ -204,23 +204,19 @@ class KernelBuilder(private val context: Context) {
     fun deleteSource(rootfs: File, target: CompileTarget): Boolean {
         val oldDir = KbuildPaths.hostDir(target.source, target.dir)
         val bindDir = "${rootfs.absolutePath}${KbuildPaths.innerDir(target.source, target.dir)}"
+        val archive = File(rootfs, "var/kb-archives/${target.source}/${target.dir}.tar.gz")
+        val legacy = File(rootfs, "var/kb-archives/${target.source}-${target.dir}.tar.gz")
+        // 源码包由容器内的 root 下载，属主 root、目录 755，App 进程无权删除，必须走 su
         val cmd = "umount '$bindDir' >/dev/null 2>&1 || true; " +
-            "rm -rf '$oldDir' && echo KB_REMOVED"
-        val hostRemoved = runCatching {
+            "rm -rf '$oldDir' '${archive.absolutePath}' '${legacy.absolutePath}' " +
+            "'${KbuildPaths.WORK_HOST}' && echo KB_REMOVED"
+        return runCatching {
             val process = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
             val output = process.inputStream.bufferedReader().readText()
             val finished = process.waitFor(60, TimeUnit.SECONDS)
             if (!finished) process.destroyForcibly()
-            finished && output.contains("KB_REMOVED")
+            finished && output.contains("KB_REMOVED") && !archive.exists() && !legacy.exists()
         }.getOrDefault(false)
-
-        val archive = File(rootfs, "var/kb-archives/${target.source}/${target.dir}.tar.gz")
-        val legacy = File(rootfs, "var/kb-archives/${target.source}-${target.dir}.tar.gz")
-        archive.delete()
-        legacy.delete()
-        File(KbuildPaths.WORK_HOST).deleteRecursively()
-
-        return hostRemoved && !archive.exists() && !legacy.exists()
     }
 
     /** 编译结束（无论成败）删除临时工作目录；私有目录里的源码包保留。 */
@@ -560,17 +556,6 @@ class KernelBuilder(private val context: Context) {
             fi
             echo "==> 配置 ${'$'}DEFCONFIG"
             make O=out ARCH=arm64 $llvm $py ${'$'}DEFCONFIG
-            # 标准 GKI 校验（对应 Kleaf 的 check_defconfig）：savedefconfig 应与选定的 defconfig 一致，不一致只告警不改配置
-            if [ -f "arch/arm64/configs/${'$'}DEFCONFIG" ]; then
-              make O=out ARCH=arm64 $llvm $py savedefconfig >/dev/null 2>&1 || true
-              if [ -f out/defconfig ]; then
-                grep -v '^#' out/defconfig | grep -v '^[[:space:]]*${'$'}' > /tmp/kb-saved.cfg 2>/dev/null || true
-                grep -v '^#' "arch/arm64/configs/${'$'}DEFCONFIG" | grep -v '^[[:space:]]*${'$'}' > /tmp/kb-ref.cfg 2>/dev/null || true
-                if ! cmp -s /tmp/kb-saved.cfg /tmp/kb-ref.cfg; then
-                  echo "警告：当前配置与 ${'$'}DEFCONFIG 不完全一致，可能偏离标准 GKI（差异 ${'$'}(diff /tmp/kb-saved.cfg /tmp/kb-ref.cfg | wc -l) 行）"
-                fi
-              fi
-            fi
             # 6.12+ 的 scripts/gendwarfksyms 链接 -ldw（elfutils libdw），dwarf.h 由 libdw-dev 提供
             if [ ! -f /usr/include/dwarf.h ]; then
               echo "==> 缺少 dwarf.h，尝试自动安装 libdw-dev"
@@ -594,26 +579,6 @@ class KernelBuilder(private val context: Context) {
             fi
             $scopeBlocks
             $ltoBlock
-            # 标准 GKI 编译参数（Kleaf 默认）：KCFLAGS 宏、AFDO profile、KMI 裁剪
-            export KCFLAGS="-D__ANDROID_COMMON_KERNEL__"
-            if [ -f gki/aarch64/afdo/kernel.afdo ]; then
-              export CLANG_AUTOFDO_PROFILE="${'$'}PWD/gki/aarch64/afdo/kernel.afdo"
-              echo "==> 使用标准 GKI AFDO profile"
-            fi
-            KMI_SYMBOLS=""
-            if [ -f gki/aarch64/symbols/base ]; then
-              KMI_SYMBOLS=gki/aarch64/symbols/base
-            elif [ -f android/abi_gki_aarch64 ]; then
-              KMI_SYMBOLS=android/abi_gki_aarch64
-            fi
-            if [ -n "${'$'}KMI_SYMBOLS" ]; then
-              cat "${'$'}KMI_SYMBOLS" > out/abi_symbollist.raw 2>/dev/null || true
-              if [ -s out/abi_symbollist.raw ]; then
-                ./scripts/config --file out/.config -e TRIM_UNUSED_KSYMS --set-str UNUSED_KSYMS_WHITELIST out/abi_symbollist.raw
-                make O=out ARCH=arm64 $llvm $py olddefconfig >/dev/null 2>&1
-                echo "==> 已启用标准 GKI KMI 裁剪（${'$'}KMI_SYMBOLS）"
-              fi
-            fi
             echo "==> 编译 ${options.target.fileName}（-j${options.jobs}）"
             make O=out ARCH=arm64 $llvm $py -j${options.jobs} ${options.target.fileName}
             $afterBuildBlock
