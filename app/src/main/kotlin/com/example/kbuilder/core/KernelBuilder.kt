@@ -30,6 +30,8 @@ class KernelBuilder(private val context: Context) {
         /** auto：按源码版本自动匹配；manual：使用 manualToolchainId（null=系统工具链）。 */
         val toolchainMode: String = "auto",
         val manualToolchainId: String? = null,
+        /** 一加 COS/OOS16 补丁重复导出 test_task_ux 会导致无限重启，开启后编译前去重。 */
+        val stripTestTaskUxExport: Boolean = false,
     )
 
     data class Outcome(val output: String, val artifact: File)
@@ -531,6 +533,26 @@ class KernelBuilder(private val context: Context) {
             ""
         }
         val scopeBlocks = if (options.steps.isNotEmpty()) preStepsBlock else hookBlock + sukisuBlock
+        // 一加 COS/OOS16 内核补丁重复导出 test_task_ux，刷入后开机 2 秒无限重启；去重只保留第一处
+        val stripUxBlock = if (options.stripTestTaskUxExport) {
+            """
+            |UX_FILES=${'$'}(grep -rl 'EXPORT_SYMBOL_GPL(test_task_ux)' --include='*.c' . 2>/dev/null || true)
+            |if [ -n "${'$'}UX_FILES" ]; then
+            |  FIRST=1
+            |  for f in ${'$'}UX_FILES; do
+            |    if [ "${'$'}FIRST" = "1" ]; then
+            |      awk '/EXPORT_SYMBOL_GPL\(test_task_ux\)/{n++; if(n>1) next} {print}' "${'$'}f" > "${'$'}f.kb.tmp" && mv "${'$'}f.kb.tmp" "${'$'}f"
+            |      FIRST=0
+            |    else
+            |      sed -i '/EXPORT_SYMBOL_GPL(test_task_ux)/d' "${'$'}f"
+            |    fi
+            |    echo "==> 已去重 test_task_ux 导出：${'$'}f"
+            |  done
+            |fi
+            """.trimMargin()
+        } else {
+            ""
+        }
         return """
             #!/bin/sh
             set -e
@@ -603,6 +625,7 @@ class KernelBuilder(private val context: Context) {
               exit 1
             fi
             $scopeBlocks
+            $stripUxBlock
             $ltoBlock
             echo "==> 编译 ${options.target.fileName}（-j${options.jobs}）"
             make O=out ARCH=arm64 $llvm $py -j${options.jobs} ${options.target.fileName}

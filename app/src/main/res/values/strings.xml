@@ -214,6 +214,9 @@
     <string name="aosp_source_note">按标准 GKI 配置编译，使用上方选择的下载源</string>
     <string name="oneplus_source_note">来自 OnePlusOSS 官方开源仓库，仅支持 GitHub</string>
     <string name="oneplus_license_note">源码由 OnePlusOSS 发布，许可 GPL-2.0 WITH Linux-syscall-note</string>
+    <string name="compat_options">兼容选项</string>
+    <string name="strip_test_task_ux">去除 test_task_ux 重复导出</string>
+    <string name="strip_test_task_ux_hint">一加 COS/OOS16 内核补丁重复导出该符号，会导致刷入后无限重启；默认关闭，受影响机型才开</string>
     <string name="download_kernel">下载内核源码</string>
     <string name="custom_source">自定义源码</string>
     <string name="custom_source_name">目录名（英文）</string>

@@ -265,6 +265,7 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onUninstallToolchain = viewModel::uninstallToolchain,
                     onAddSourceGroup = viewModel::addSourceGroup,
                     onSetProgressStyle = viewModel::setProgressStyle,
+                    onToggleStripTestTaskUx = viewModel::toggleStripTestTaskUx,
                 )
 
                 tab == AppTab.HOME -> HomePage(

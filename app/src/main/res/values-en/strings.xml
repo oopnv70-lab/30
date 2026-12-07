@@ -214,6 +214,9 @@
     <string name="aosp_source_note">Built with the standard GKI config, using the download source selected above</string>
     <string name="oneplus_source_note">Official OnePlusOSS repositories, GitHub only</string>
     <string name="oneplus_license_note">Published by OnePlusOSS under GPL-2.0 WITH Linux-syscall-note</string>
+    <string name="compat_options">Compatibility</string>
+    <string name="strip_test_task_ux">Strip duplicate test_task_ux export</string>
+    <string name="strip_test_task_ux_hint">OnePlus COS/OOS16 kernel patches export this symbol twice, causing a bootloop after flashing; off by default, enable only for affected models</string>
     <string name="download_kernel">Download kernel source</string>
     <string name="custom_source">Custom source</string>
     <string name="custom_source_name">Directory name (ASCII)</string>

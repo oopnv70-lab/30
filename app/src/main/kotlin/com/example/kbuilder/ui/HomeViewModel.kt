@@ -121,6 +121,8 @@ data class HomeUiState(
     /** 选中的一加内核仓库 id（OnePlusKernels.id）。 */
     val onePlusKernelId: String? = null,
     val skipAk3: Boolean = false,
+    /** 一加 COS/OOS16 补丁重复导出 test_task_ux，开启后编译前去重（默认关）。 */
+    val stripTestTaskUxExport: Boolean = false,
     val terminalOutput: String = "",
     val terminalRunning: Boolean = false,
     val buildSteps: List<BuildStep> = emptyList(),
@@ -173,6 +175,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         private const val KEY_TOOLCHAIN_MODE = "toolchain_mode"
         private const val KEY_JOBS = "build_jobs"
         private const val KEY_JOBS_MANUAL = "build_jobs_manual"
+        private const val KEY_STRIP_UX = "strip_test_task_ux"
         val PROGRESS_KEYS = listOf("download_source", "install_deps", "compile", "download_linux", "download_container")
         private const val KEY_CUSTOM_URL = "custom_mirror_url"
         private const val KEY_CUSTOM_BRANCH = "custom_mirror_branch"
@@ -289,6 +292,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         recommendedJobs
                     },
                     buildPresets = BuildPresets.load(getApplication()),
+                    stripTestTaskUxExport = prefs.getBoolean(KEY_STRIP_UX, false),
                     toolchainMode = prefs.getString(KEY_TOOLCHAIN_MODE, "auto") ?: "auto",
                     manualToolchainId = prefs.getString(KEY_MANUAL_TOOLCHAIN, null),
                     progressStyles = PROGRESS_KEYS.associateWith {
@@ -903,6 +907,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(progressStyles = it.progressStyles + (key to style)) }
     }
 
+    fun toggleStripTestTaskUx(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_STRIP_UX, enabled).apply()
+        _state.update { it.copy(stripTestTaskUxExport = enabled) }
+    }
+
     fun setToolchainMode(mode: String, manualId: String?) {
         prefs.edit()
             .putString(KEY_TOOLCHAIN_MODE, mode)
@@ -1338,6 +1347,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     paholeMinimum = paholeMinimum(current.compileTarget),
                     toolchainMode = current.toolchainMode,
                     manualToolchainId = current.manualToolchainId,
+                    stripTestTaskUxExport = current.stripTestTaskUxExport,
                 ),
             ) { line ->
                 _state.update { state ->

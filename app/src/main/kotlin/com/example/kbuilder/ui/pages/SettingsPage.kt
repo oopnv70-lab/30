@@ -23,6 +23,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -66,6 +67,7 @@ fun SettingsPage(
     onUninstallToolchain: (KernelBranch) -> Unit,
     onAddSourceGroup: (String) -> Unit,
     onSetProgressStyle: (String, String) -> Unit,
+    onToggleStripTestTaskUx: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showInstallDialog by remember { mutableStateOf(false) }
@@ -435,6 +437,36 @@ private fun ToolchainCard(
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace,
                             modifier = Modifier.verticalScroll(rememberScrollState()),
+                        )
+                    }
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.compat_options),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.strip_test_task_ux),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = stringResource(R.string.strip_test_task_ux_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = state.stripTestTaskUxExport,
+                            onCheckedChange = onToggleStripTestTaskUx,
                         )
                     }
                 }
