@@ -228,11 +228,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             CustomSource.load(getApplication())
                 .filter { it.group == KbuildPaths.SOURCE_AOSP }
                 .forEach { CustomSource.remove(getApplication(), it) }
+            // 清理历史误登记：一加 vendor 包被当源码、work 解压树的子目录被扫成目标
+            CustomSource.load(getApplication())
+                .filter { it.name.endsWith("-vendor") || it.group == "work" }
+                .forEach { CustomSource.remove(getApplication(), it) }
             val customs = CustomSource.load(getApplication())
                 .filterNot { it.group == KbuildPaths.SOURCE_AOSP }
                 .toMutableList()
             locals.forEach { (group, name) ->
                 if (group == KbuildPaths.SOURCE_AOSP) return@forEach
+                if (group == "work") return@forEach
+                if (name.endsWith("-vendor")) return@forEach
                 if (customs.none { it.group == group && it.name == name }) {
                     val src = CustomSource(name, "", "", "local", group)
                     val version = KernelBuilder(getApplication()).detectVersion(src.toTarget())

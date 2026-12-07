@@ -17,7 +17,7 @@ object LocalSourceScanner {
                 ?.filter { it.isDirectory && it.name != KbuildPaths.SOURCE_AOSP }
                 ?.flatMap { groupDir ->
                     groupDir.listFiles()
-                        ?.filter { it.isFile && it.name.endsWith(".tar.gz") }
+                        ?.filter { it.isFile && it.name.endsWith(".tar.gz") && !it.name.endsWith("-vendor.tar.gz") }
                         ?.map { groupDir.name to it.name.removeSuffix(".tar.gz") }
                         ?: emptyList()
                 } ?: emptyList()
@@ -31,6 +31,7 @@ object LocalSourceScanner {
               [ -d "${'$'}g" ] || continue
               gname=${'$'}(basename "${'$'}g")
               [ "${'$'}gname" = "${KbuildPaths.SOURCE_AOSP}" ] && continue
+              [ "${'$'}gname" = "work" ] && continue
               for d in "${'$'}g"*/; do
                 [ -d "${'$'}d" ] || continue
                 if [ -f "${'$'}d/Makefile" ] || [ -f "${'$'}d/kernel/Makefile" ]; then
