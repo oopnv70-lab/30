@@ -113,7 +113,7 @@ data class HomeUiState(
     val selectedTag: String? = null,
     val availableTags: List<String> = emptyList(),
     val scanningTags: Boolean = false,
-    val disableLto: Boolean = true,
+    val disableLto: Boolean = false,
     val skipAk3: Boolean = false,
     val terminalOutput: String = "",
     val terminalRunning: Boolean = false,

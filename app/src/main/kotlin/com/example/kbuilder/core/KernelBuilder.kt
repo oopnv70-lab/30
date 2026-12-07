@@ -560,6 +560,17 @@ class KernelBuilder(private val context: Context) {
             fi
             echo "==> 配置 ${'$'}DEFCONFIG"
             make O=out ARCH=arm64 $llvm $py ${'$'}DEFCONFIG
+            # 标准 GKI 校验（对应 Kleaf 的 check_defconfig）：savedefconfig 应与选定的 defconfig 一致，不一致只告警不改配置
+            if [ -f "arch/arm64/configs/${'$'}DEFCONFIG" ]; then
+              make O=out ARCH=arm64 $llvm $py savedefconfig >/dev/null 2>&1 || true
+              if [ -f out/defconfig ]; then
+                grep -v '^#' out/defconfig | grep -v '^[[:space:]]*${'$'}' > /tmp/kb-saved.cfg 2>/dev/null || true
+                grep -v '^#' "arch/arm64/configs/${'$'}DEFCONFIG" | grep -v '^[[:space:]]*${'$'}' > /tmp/kb-ref.cfg 2>/dev/null || true
+                if ! cmp -s /tmp/kb-saved.cfg /tmp/kb-ref.cfg; then
+                  echo "警告：当前配置与 ${'$'}DEFCONFIG 不完全一致，可能偏离标准 GKI（差异 ${'$'}(diff /tmp/kb-saved.cfg /tmp/kb-ref.cfg | wc -l) 行）"
+                fi
+              fi
+            fi
             # 6.12+ 的 scripts/gendwarfksyms 链接 -ldw（elfutils libdw），dwarf.h 由 libdw-dev 提供
             if [ ! -f /usr/include/dwarf.h ]; then
               echo "==> 缺少 dwarf.h，尝试自动安装 libdw-dev"

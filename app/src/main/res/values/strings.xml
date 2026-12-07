@@ -136,7 +136,7 @@
     <string name="build_branch">编译分支</string>
     <string name="no_ready_source">还没有已下载的源码，请先在下载页获取</string>
     <string name="disable_lto">禁用 LTO（省内存）</string>
-    <string name="disable_lto_hint">GKI 默认 Full LTO，手机内存易不足；禁用后能编完，但产物与官方 GKI 不完全一致</string>
+    <string name="disable_lto_hint">默认沿用官方 GKI 配置（5.4/5.10 为 Full LTO，6.1+ 默认不启用 LTO）；仅在内存不足时手动开启，开启后会改写 .config，产物偏离官方 GKI</string>
     <string name="build_hook">外置构建脚本</string>
     <string name="build_hook_hint">选择 .sh，在 defconfig 之后执行，可集成 root 管理器、SUSFS、KPM 等；仅使用可信脚本</string>
     <string name="build_hook_pick">选择脚本</string>

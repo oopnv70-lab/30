@@ -136,7 +136,7 @@
     <string name="build_branch">Branche de compilation</string>
     <string name="no_ready_source">Aucune source téléchargée ; récupérez-la d\'abord dans Téléchargements</string>
     <string name="disable_lto">Désactiver le LTO (économie mémoire)</string>
-    <string name="disable_lto_hint">Le GKI active le LTO complet par défaut, souvent trop gourmand en mémoire ; le désactiver permet de compiler, mais le résultat diffère du GKI officiel</string>
+    <string name="disable_lto_hint">Suit la configuration GKI officielle par défaut (Full LTO sur 5.4/5.10, LTO désactivé par défaut depuis 6.1) ; à activer seulement si la RAM manque — cela réécrit .config et s\'écarte du GKI officiel</string>
     <string name="build_hook">Script de build externe</string>
     <string name="build_hook_hint">Choisir un .sh exécuté après defconfig, pour root managers, SUSFS, KPM, etc. ; n\'utilisez que des scripts de confiance</string>
     <string name="build_hook_pick">Choisir le script</string>

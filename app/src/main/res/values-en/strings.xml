@@ -136,7 +136,7 @@
     <string name="build_branch">Build branch</string>
     <string name="no_ready_source">No downloaded source yet; get it on the Download page first</string>
     <string name="disable_lto">Disable LTO (saves memory)</string>
-    <string name="disable_lto_hint">GKI defaults to full LTO, which often exhausts phone RAM; disabling it lets the build finish, but the result differs from official GKI binaries</string>
+    <string name="disable_lto_hint">Follows the official GKI config by default (Full LTO on 5.4/5.10, LTO off by default on 6.1+); enable only when RAM is short — it rewrites .config and deviates from official GKI</string>
     <string name="build_hook">External build script</string>
     <string name="build_hook_hint">Pick a .sh executed after defconfig, for root managers, SUSFS, KPM, etc.; only use trusted scripts</string>
     <string name="build_hook_pick">Pick script</string>
