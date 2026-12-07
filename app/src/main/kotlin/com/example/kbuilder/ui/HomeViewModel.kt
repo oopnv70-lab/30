@@ -20,6 +20,7 @@ import com.example.kbuilder.core.BuildSteps
 import com.example.kbuilder.core.BuildTarget
 import com.example.kbuilder.core.CompileTarget
 import com.example.kbuilder.core.ContainerInstaller
+import com.example.kbuilder.core.OnePlusKernel
 import com.example.kbuilder.core.OnePlusKernels
 import com.example.kbuilder.core.ContainerManager
 import com.example.kbuilder.core.ContainerState

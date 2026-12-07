@@ -119,11 +119,11 @@ class KernelBuilder(private val context: Context) {
               extract_any "$arch" "$work"
               # 一加：压缩包不带 vendor，从配套 vendor 包补齐（源码树里指向 vendor 的符号链接会用上）
               VARCH="/var/kb-archives/${target.source}/${target.dir}-vendor.tar.gz"
-              if [ -s "$VARCH" ]; then
+              if [ -s "${'$'}VARCH" ]; then
                 echo "==> 解压一加 vendor 源码"
                 rm -rf /tmp/kb-vendor-src
                 mkdir -p /tmp/kb-vendor-src
-                extract_any "$VARCH" /tmp/kb-vendor-src
+                extract_any "${'$'}VARCH" /tmp/kb-vendor-src
                 VSRC=${'$'}(find /tmp/kb-vendor-src -maxdepth 2 -type d -name vendor | head -n1)
                 if [ -n "${'$'}VSRC" ]; then
                   mkdir -p "$work/vendor"
