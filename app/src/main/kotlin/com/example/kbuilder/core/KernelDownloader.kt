@@ -274,7 +274,8 @@ class KernelDownloader(private val context: Context) {
             |  out="${'$'}2"
             |  echo "==> 下载 ${'$'}(basename "${'$'}out")"
             |  if command -v aria2c >/dev/null 2>&1; then
-            |    if aria2c -c -x4 -s4 -m3 --retry-wait=3 --console-log-level=warn \
+            |    if aria2c -c -x4 -s4 -k1M --allow-overwrite=true --auto-file-renaming=false \
+            |      --summary-interval=5 --connect-timeout=15 --timeout=60 --max-tries=3 --retry-wait=5 \
             |      -d "${'$'}(dirname "${'$'}out")" -o "${'$'}(basename "${'$'}out")" "${'$'}url"; then
             |      return 0
             |    fi
