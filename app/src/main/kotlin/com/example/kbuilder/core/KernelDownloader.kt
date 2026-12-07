@@ -273,6 +273,13 @@ class KernelDownloader(private val context: Context) {
             |  url="${'$'}1"
             |  out="${'$'}2"
             |  echo "==> 下载 ${'$'}(basename "${'$'}out")"
+            |  if command -v aria2c >/dev/null 2>&1; then
+            |    if aria2c -c -x4 -s4 -m3 --retry-wait=3 --console-log-level=warn \
+            |      -d "${'$'}(dirname "${'$'}out")" -o "${'$'}(basename "${'$'}out")" "${'$'}url"; then
+            |      return 0
+            |    fi
+            |    echo "aria2 下载失败，改用 curl 重试"
+            |  fi
             |  curl -fL --retry 3 --retry-delay 5 --connect-timeout 15 \
             |    --speed-limit 1024 --speed-time 60 -C - -o "${'$'}out.part" "${'$'}url"
             |  mv -f "${'$'}out.part" "${'$'}out"
