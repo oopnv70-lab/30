@@ -60,6 +60,22 @@ AnyKernel3 模板及其内含工具由 App 组装进最终刷机包，压缩包�
 | GNU make、binutils、ccache 等 | GPL-3.0 / GPL-2.0 等 | 仅在 CI 或设备侧容器中使用 |
 | GitHub Actions 官方 action | MIT / 各自许可 | 仅 CI 使用 |
 
+### 4.1 内核源码获取源与镜像
+
+App 只向用户设备提供公开源码的下载地址，**不重新分发内核源码**。可选源如下，均在下载界面明示：
+
+| 源 | 地址 | 用途 | 许可与约束 |
+|---|---|---|---|
+| Android 官方（Google Git） | https://android.googlesource.com/kernel/common | AOSP Common Kernel，分支 5.4–6.18 | 源码许可 GPL-2.0（含 Linux syscall note）；遵守 Google 服务条款 |
+| 清华 TUNA 镜像 | https://mirrors.tuna.tsinghua.edu.cn/git/AOSP/kernel/common | 国内加速，git clone | 遵守 TUNA 公布的使用条款：仅用于获取公开源码，不滥用带宽、不批量抓取；镜像可用性不作保证 |
+| GitHub 镜像（aosp-mirror） | https://github.com/aosp-mirror/kernel_common | 海外加速，tarball 直下 | 源码许可 GPL-2.0；遵守 GitHub 服务条款 |
+
+说明：
+
+- 内核源码版权归 Linux 内核贡献者与各厂商，App 不修改、不重新发布源码，也不对镜像内容背书；
+- 用户在本机编译产生的目标文件与镜像，其许可随源码（GPL-2.0）；
+- 镜像站仅提供加速，内容应与上游一致；若镜像不可用，App 会提示切换其他源。
+
 ## 5. 构建与源码获取
 
 - `proot` 由本仓库用 Android NDK 自行编译，未使用 Termux 按 `com.termux` 包名硬编码的二进制。构建脚本与上游提交记录在仓库内；若对其打补丁，补丁与说明一并提交，并在 Release 说明中列出。
@@ -82,4 +98,4 @@ AnyKernel3 模板及其内含工具由 App 组装进最终刷机包，压缩包�
 | 日期 | 变更 |
 |---|---|
 | 2026-12-04 | 建立本文件；补入 GPL-3.0 全文 `LICENSE`；记录 Operit 设计参考声明 |
-| 2026-12-05 | 补全实际使用的 Maven 依赖：Commons Compress（Apache-2.0）、XZ for Java（0BSD）、zstd-jni（BSD-2-Clause）、Shizuku API（MIT）；新增 SukiSU-Nova（GPL-3.0-or-later）集成声明；移除未采用的终端组件占位条目 |
+| 2026-12-07 | 新增 4.1 节：声明内核源码获取源（Android 官方、清华 TUNA 镜像、GitHub aosp-mirror 镜像）及其许可证与镜像站使用约束 |

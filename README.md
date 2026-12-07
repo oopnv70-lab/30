@@ -81,6 +81,8 @@ gradle wrapper --gradle-version 9.9.3
 
 随 APK、AnyKernel3 zip 一起分发的第三方组件（proot、busybox、AK3 模板与内置工具等）的许可证、分发形式与合规措施，以及对 Operit 实现思路的设计参考声明，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
+内核源码的获取源（Android 官方、清华 TUNA、GitHub aosp-mirror）及其许可证与镜像站使用约束，见该文件第 4.1 节。
+
 ## 里程碑
 
 - M0 调研与选型（完成）
