@@ -13,7 +13,8 @@ import java.util.zip.ZipOutputStream
  *
  * 兼容性策略（用户明确要求，不改分区、不锁机型）：
  * - do.devicecheck=0：不强制校验机型；
- * - BLOCK=auto、IS_SLOT_DEVICE=auto：刷入时自动探测当前 boot 分区与活动 slot，
+ * - BLOCK=boot、IS_SLOT_DEVICE=auto：目标固定为 boot 分区（兼容 boot/LNX/android_boot 等别名），
+ *   活动 slot 自动探测；同时跳过 AK3 的 init_boot/vendor_boot 自动拆分，避免误刷 init_boot。
  *   探测失败 ak3-core.sh 会 abort，不会写错分区；
  * - do.systemless=0：不依赖 Magisk 环境，TWRP / 电脑端工具 / root 后 App 内刷入都可用。
  */
@@ -129,7 +130,7 @@ class AnyKernel3Packer(private val context: Context) {
         } # end attributes
 
         # boot shell variables
-        BLOCK=auto;
+        BLOCK=boot;
         IS_SLOT_DEVICE=auto;
         RAMDISK_COMPRESSION=auto;
         PATCH_VBMETA_FLAG=auto;
@@ -139,6 +140,9 @@ class AnyKernel3Packer(private val context: Context) {
 
         # boot install
         dump_boot;
+        # 同时有 init_boot/vendor_kernel_boot 的设备（一加 Android 13+）：
+        # AK3 会自动拆成多分区且优先选 init_boot，导致重打包 ramdisk 失败；这里跳过拆分，只刷 boot
+        touch init_v4_setup vendor_v3_setup;
         write_boot;
     """.trimIndent()
 
