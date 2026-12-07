@@ -165,7 +165,7 @@ class KernelBuilder(private val context: Context) {
               t=${'$'}(readlink "${'$'}l")
               case "${'$'}t" in
                 *vendor/*)
-                  rel=${'$'}{${'$'}t#*vendor/}
+                  rel=${'$'}{t#*vendor/}
                   tgt="$work/vendor/${'$'}rel"
                   [ -e "${'$'}tgt" ] && ln -sfn "${'$'}(realpath --relative-to="${'$'}(dirname "${'$'}l")" "${'$'}tgt")" "${'$'}l"
                   ;;
