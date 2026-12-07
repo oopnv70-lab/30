@@ -85,6 +85,8 @@ fun DownloadPage(
     var aospSelected by remember { mutableStateOf(state.toolchainBranch) }
     var opQuery by remember { mutableStateOf("") }
     var opSelected by remember { mutableStateOf<String?>(state.onePlusKernelId) }
+    var opStep by remember { mutableStateOf(1) }
+    var opModel by remember { mutableStateOf<String?>(null) }
     var customName by remember { mutableStateOf("") }
     var customUrl by remember { mutableStateOf("") }
     var customBranch by remember { mutableStateOf("") }
@@ -533,45 +535,105 @@ fun DownloadPage(
     }
 
     if (showOnePlusDialog) {
-        val list = OnePlusKernels.search(opQuery)
+        val groups = OnePlusKernels.grouped()
+        val filtered = groups.filter { (model, versions) ->
+            opQuery.isBlank() ||
+                model.contains(opQuery.trim(), ignoreCase = true) ||
+                versions.any {
+                    it.soc.contains(opQuery.trim(), ignoreCase = true) ||
+                        it.android.contains(opQuery.trim(), ignoreCase = true) ||
+                        it.branch.contains(opQuery.trim(), ignoreCase = true)
+                }
+        }
+        val selectedVersions = groups.firstOrNull { it.first == opModel }?.second ?: emptyList()
+        fun closeOnePlusDialog() {
+            showOnePlusDialog = false
+            opStep = 1
+        }
         AlertDialog(
-            onDismissRequest = { showOnePlusDialog = false },
-            title = { Text(stringResource(R.string.oneplus_source_title)) },
+            onDismissRequest = { closeOnePlusDialog() },
+            title = {
+                Text(
+                    if (opStep == 1) stringResource(R.string.oneplus_source_title)
+                    else (opModel ?: stringResource(R.string.oneplus_source_title)),
+                )
+            },
             text = {
                 Column {
-                    OutlinedTextField(
-                        value = opQuery,
-                        onValueChange = { opQuery = it },
-                        label = { Text(stringResource(R.string.search_hint)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 420.dp)
-                            .verticalScroll(rememberScrollState()),
-                    ) {
-                        list.forEach { kernel ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { opSelected = kernel.id }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(
-                                    selected = opSelected == kernel.id,
-                                    onClick = { opSelected = kernel.id },
-                                )
-                                Column {
-                                    Text(kernel.model, style = MaterialTheme.typography.bodyMedium)
-                                    Text(
-                                        text = "${kernel.android} · ${kernel.soc}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (opStep == 1) {
+                        OutlinedTextField(
+                            value = opQuery,
+                            onValueChange = { opQuery = it },
+                            label = { Text(stringResource(R.string.search_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 420.dp)
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            filtered.forEach { (model, versions) ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            opModel = model
+                                            opSelected = versions.firstOrNull()?.id
+                                            opStep = 2
+                                        }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(
+                                        selected = opModel == model,
+                                        onClick = {
+                                            opModel = model
+                                            opSelected = versions.firstOrNull()?.id
+                                            opStep = 2
+                                        },
                                     )
+                                    Column {
+                                        Text(model, style = MaterialTheme.typography.bodyMedium)
+                                        Text(
+                                            text = versions.joinToString(" / ") { it.android } +
+                                                " · " + versions.first().soc,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 420.dp)
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            selectedVersions.forEach { kernel ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { opSelected = kernel.id }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(
+                                        selected = opSelected == kernel.id,
+                                        onClick = { opSelected = kernel.id },
+                                    )
+                                    Column {
+                                        Text(kernel.android, style = MaterialTheme.typography.bodyMedium)
+                                        Text(
+                                            text = "${kernel.soc} · ${kernel.branch}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -587,19 +649,32 @@ fun DownloadPage(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        opSelected?.let {
-                            onSelectOnePlusKernel(it)
-                            onSelectSourceProvider("oneplus")
+                        if (opStep == 1) {
+                            if (opModel != null) opStep = 2
+                        } else {
+                            opSelected?.let {
+                                onSelectOnePlusKernel(it)
+                                onSelectSourceProvider("oneplus")
+                            }
+                            closeOnePlusDialog()
                         }
-                        showOnePlusDialog = false
                     },
+                    enabled = if (opStep == 1) opModel != null else opSelected != null,
                 ) {
-                    Text(stringResource(R.string.save))
+                    Text(
+                        if (opStep == 1) stringResource(R.string.next_step)
+                        else stringResource(R.string.save),
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showOnePlusDialog = false }) {
-                    Text(stringResource(R.string.cancel))
+                TextButton(onClick = {
+                    if (opStep == 2) opStep = 1 else closeOnePlusDialog()
+                }) {
+                    Text(
+                        if (opStep == 2) stringResource(R.string.previous_step)
+                        else stringResource(R.string.cancel),
+                    )
                 }
             },
         )

@@ -184,6 +184,11 @@ object OnePlusKernels {
 
     fun find(id: String?): OnePlusKernel? = all.firstOrNull { it.id == id }
 
+    /** 按机型分组（同一机型常有多个 Android 版本分支），组内按 Android 版本降序。 */
+    fun grouped(): List<Pair<String, List<OnePlusKernel>>> =
+        all.groupBy { it.model }
+            .map { (model, list) -> model to list.sortedByDescending { it.android } }
+
     fun search(query: String): List<OnePlusKernel> {
         val q = query.trim()
         if (q.isEmpty()) return all

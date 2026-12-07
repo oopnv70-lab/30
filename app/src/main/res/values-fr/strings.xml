@@ -206,6 +206,8 @@
     <string name="source_provider">Source</string>
     <string name="source_aosp">AOSP</string>
     <string name="source_oneplus">OnePlus</string>
+    <string name="next_step">Suivant</string>
+    <string name="previous_step">Retour</string>
     <string name="aosp_branch_title">Branches Android</string>
     <string name="oneplus_source_title">Sources noyau OnePlus</string>
     <string name="search_hint">Rechercher</string>
