@@ -527,6 +527,61 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(onePlusKernelId = id, sourceProvider = "oneplus") }
     }
 
+    /** 下载一加官方内核：主仓库 + 配套 vendor 仓库（后者用于补齐源码树里的符号链接）。 */
+    private fun downloadOnePlusKernel(kernel: OnePlusKernel) {
+        val current = _state.value
+        if (current.downloading) return
+        if (current.containerState != ContainerState.READY) {
+            _state.update { it.copy(downloadLog = "请先安装容器") }
+            return
+        }
+        if (current.device?.hasRoot != true) {
+            _state.update { it.copy(downloadLog = "需要 root 权限才能进入容器拉取源码") }
+            return
+        }
+        val source = CustomSource(kernel.id, kernel.url, kernel.branch, "archive", "oneplus")
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            CustomSource.save(app, source)
+            _state.update { it.copy(downloading = true, downloadLog = "") }
+            downloadCancelled = false
+            customDownloadName = kernel.id
+            customDownloadGroup = "oneplus"
+            val instance = KernelDownloader(app)
+            downloader = instance
+            val result = instance.downloadOnePlus(ContainerManager.rootfsDir(app), kernel) { line ->
+                _state.update {
+                    it.copy(downloadLog = (it.downloadLog + "\n" + line).takeLast(8000))
+                }
+            }
+            downloader = null
+            customDownloadName = null
+            result.fold(
+                onSuccess = {
+                    val customs = CustomSource.load(app)
+                    val target = source.toTarget()
+                    _state.update {
+                        it.copy(
+                            customSources = customs,
+                            targets = targetsFor(customs),
+                            readyTargets = it.readyTargets + target.id,
+                            compileTarget = target,
+                            downloadLog = it.downloadLog + "\n源码已就绪：${target.label}",
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    if (!downloadCancelled) {
+                        _state.update {
+                            it.copy(downloadLog = it.downloadLog + "\n失败：${error.message}")
+                        }
+                    }
+                },
+            )
+            _state.update { it.copy(downloading = false) }
+        }
+    }
+
     fun startDownload() {
         val current = _state.value
         if (current.sourceProvider == "oneplus") {
@@ -535,8 +590,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 _state.update { it.copy(downloadLog = "请先选择一加内核源码") }
                 return
             }
-            // 一加只用 GitHub，走归档包直链（分支名含斜杠，GitHub 接受原样路径）
-            downloadCustomSource(kernel.id, kernel.archiveUrl, kernel.branch, "archive", "oneplus")
+            // 一加只用 GitHub，归档包直链；主仓库外还要拉 vendor 仓库
+            downloadOnePlusKernel(kernel)
             return
         }
         if (current.mirrorId == "custom") {

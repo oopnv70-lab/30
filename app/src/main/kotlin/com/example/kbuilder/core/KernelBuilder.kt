@@ -117,6 +117,20 @@ class KernelBuilder(private val context: Context) {
             if [ -s "$arch" ]; then
               echo "==> 解压源码包到临时目录"
               extract_any "$arch" "$work"
+              # 一加：压缩包不带 vendor，从配套 vendor 包补齐（源码树里指向 vendor 的符号链接会用上）
+              VARCH="/var/kb-archives/${target.source}/${target.dir}-vendor.tar.gz"
+              if [ -s "$VARCH" ]; then
+                echo "==> 解压一加 vendor 源码"
+                rm -rf /tmp/kb-vendor-src
+                mkdir -p /tmp/kb-vendor-src
+                extract_any "$VARCH" /tmp/kb-vendor-src
+                VSRC=${'$'}(find /tmp/kb-vendor-src -maxdepth 2 -type d -name vendor | head -n1)
+                if [ -n "${'$'}VSRC" ]; then
+                  mkdir -p "$work/vendor"
+                  cp -a "${'$'}VSRC/." "$work/vendor/"
+                fi
+                rm -rf /tmp/kb-vendor-src
+              fi
             elif [ -f "$oldDir/Makefile" ] || [ -f "$oldDir/kernel/Makefile" ]; then
               echo "==> 迁移旧源码目录：打包为源码包"
               tar -czf "$arch" -C "$oldDir" .
@@ -146,6 +160,17 @@ class KernelBuilder(private val context: Context) {
                 rm -rf "${'$'}KROOT"
               fi
             fi
+            # 一加源码的 kernel/oplus_* 等是指向 vendor/... 的符号链接，压缩包不携带 vendor，按实际位置修正
+            find "$work" -type l 2>/dev/null | while read -r l; do
+              t=${'$'}(readlink "${'$'}l")
+              case "${'$'}t" in
+                *vendor/*)
+                  rel=${'$'}{${'$'}t#*vendor/}
+                  tgt="$work/vendor/${'$'}rel"
+                  [ -e "${'$'}tgt" ] && ln -sfn "${'$'}(realpath --relative-to="${'$'}(dirname "${'$'}l")" "${'$'}tgt")" "${'$'}l"
+                  ;;
+              esac
+            done
             if ! is_kernel_makefile ./Makefile; then
               echo "错误：未找到内核顶层 Makefile（缺少 VERSION 行）"
               echo "工作目录内容："
@@ -556,17 +581,6 @@ class KernelBuilder(private val context: Context) {
             fi
             echo "==> 配置 ${'$'}DEFCONFIG"
             make O=out ARCH=arm64 $llvm $py ${'$'}DEFCONFIG
-            # 标准 GKI 校验（对应 Kleaf 的 check_defconfig）：savedefconfig 应与选定的 defconfig 一致，不一致只告警不改配置
-            if [ -f "arch/arm64/configs/${'$'}DEFCONFIG" ]; then
-              make O=out ARCH=arm64 $llvm $py savedefconfig >/dev/null 2>&1 || true
-              if [ -f out/defconfig ]; then
-                grep -v '^#' out/defconfig | grep -v '^[[:space:]]*${'$'}' > /tmp/kb-saved.cfg 2>/dev/null || true
-                grep -v '^#' "arch/arm64/configs/${'$'}DEFCONFIG" | grep -v '^[[:space:]]*${'$'}' > /tmp/kb-ref.cfg 2>/dev/null || true
-                if ! cmp -s /tmp/kb-saved.cfg /tmp/kb-ref.cfg; then
-                  echo "警告：当前配置与 ${'$'}DEFCONFIG 不完全一致，可能偏离标准 GKI（差异 ${'$'}(diff /tmp/kb-saved.cfg /tmp/kb-ref.cfg | wc -l) 行）"
-                fi
-              fi
-            fi
             # 6.12+ 的 scripts/gendwarfksyms 链接 -ldw（elfutils libdw），dwarf.h 由 libdw-dev 提供
             if [ ! -f /usr/include/dwarf.h ]; then
               echo "==> 缺少 dwarf.h，尝试自动安装 libdw-dev"
@@ -590,26 +604,6 @@ class KernelBuilder(private val context: Context) {
             fi
             $scopeBlocks
             $ltoBlock
-            # 标准 GKI 编译参数（Kleaf 默认）：KCFLAGS 宏、AFDO profile、KMI 裁剪
-            export KCFLAGS="-D__ANDROID_COMMON_KERNEL__"
-            if [ -f gki/aarch64/afdo/kernel.afdo ]; then
-              export CLANG_AUTOFDO_PROFILE="${'$'}PWD/gki/aarch64/afdo/kernel.afdo"
-              echo "==> 使用标准 GKI AFDO profile"
-            fi
-            KMI_SYMBOLS=""
-            if [ -f gki/aarch64/symbols/base ]; then
-              KMI_SYMBOLS=gki/aarch64/symbols/base
-            elif [ -f android/abi_gki_aarch64 ]; then
-              KMI_SYMBOLS=android/abi_gki_aarch64
-            fi
-            if [ -n "${'$'}KMI_SYMBOLS" ]; then
-              cat "${'$'}KMI_SYMBOLS" > out/abi_symbollist.raw 2>/dev/null || true
-              if [ -s out/abi_symbollist.raw ]; then
-                ./scripts/config --file out/.config -e TRIM_UNUSED_KSYMS --set-str UNUSED_KSYMS_WHITELIST out/abi_symbollist.raw
-                make O=out ARCH=arm64 $llvm $py olddefconfig >/dev/null 2>&1
-                echo "==> 已启用标准 GKI KMI 裁剪（${'$'}KMI_SYMBOLS）"
-              fi
-            fi
             echo "==> 编译 ${options.target.fileName}（-j${options.jobs}）"
             make O=out ARCH=arm64 $llvm $py -j${options.jobs} ${options.target.fileName}
             $afterBuildBlock

@@ -87,6 +87,41 @@ class KernelDownloader(private val context: Context) {
     }
 
     /** 用户自定义 git 源码：按用户填写的仓库与分支 clone 到 kbuild/custom/<name>。 */
+    /** 一加官方源码：同时拉内核仓库与配套 vendor 仓库（后者用于补齐符号链接目标）。 */
+    fun downloadOnePlus(
+        rootfs: File,
+        kernel: OnePlusKernel,
+        onLine: (String) -> Unit,
+    ): Result<Unit> = runCatching {
+        check(rootfs.isDirectory) { "容器尚未部署" }
+        check(ContainerManager.shellExists(rootfs)) { "容器缺少 shell" }
+
+        ProcessGuard.cleanStale(rootfs)
+
+        val inner = File(rootfs, "tmp/kb-fetch-inner.sh")
+        inner.parentFile?.mkdirs()
+        inner.writeText(onePlusInnerScript(kernel))
+        inner.setExecutable(true, false)
+
+        val outer = File(context.filesDir, "kb-fetch-outer.sh")
+        outer.writeText(outerScript(rootfs))
+        outer.setExecutable(true, false)
+
+        val p = ProcessBuilder("su", "-c", "sh '${outer.absolutePath}'")
+            .redirectErrorStream(true)
+            .start()
+        process = p
+        p.inputStream.bufferedReader().useLines { lines ->
+            lines.forEach(onLine)
+        }
+        val exit = p.waitFor()
+        process = null
+        ProcessGuard.cleanStale(rootfs)
+        check(exit == 0) { "下载脚本退出码 $exit" }
+        val archive = File(rootfs, "var/kb-archives/oneplus/${kernel.id}.tar.gz")
+        check(archive.isFile) { "源码包不存在：${archive.absolutePath}" }
+    }
+
     fun downloadCustom(
         rootfs: File,
         source: CustomSource,
@@ -225,6 +260,27 @@ class KernelDownloader(private val context: Context) {
         }
 
         return preamble + "\n" + body
+    }
+
+    private fun onePlusInnerScript(kernel: OnePlusKernel): String {
+        val preamble = innerPreamble()
+        val vendor = kernel.vendorArchiveUrl?.let {
+            "download_one \"$it\" \"/var/kb-archives/oneplus/${kernel.id}-vendor.tar.gz\""
+        } ?: "echo \"==> 该机型没有配套 vendor 仓库，跳过\""
+        return preamble + "\n" + """
+            |mkdir -p "/var/kb-archives/oneplus"
+            |download_one() {
+            |  url="${'$'}1"
+            |  out="${'$'}2"
+            |  echo "==> 下载 ${'$'}(basename "${'$'}out")"
+            |  curl -fL --retry 3 --retry-delay 5 --connect-timeout 15 \
+            |    --speed-limit 1024 --speed-time 60 -C - -o "${'$'}out.part" "${'$'}url"
+            |  mv -f "${'$'}out.part" "${'$'}out"
+            |}
+            |download_one "${kernel.archiveUrl}" "/var/kb-archives/oneplus/${kernel.id}.tar.gz"
+            |$vendor
+            |echo "ARCHIVE_READY"
+        """.trimMargin()
     }
 
     private fun customInnerScript(source: CustomSource): String {
