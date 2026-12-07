@@ -13,8 +13,9 @@ import java.util.zip.ZipOutputStream
  *
  * 兼容性策略（用户明确要求，不改分区、不锁机型）：
  * - do.devicecheck=0：不强制校验机型；
- * - BLOCK=boot、IS_SLOT_DEVICE=auto：目标固定为 boot 分区（兼容 boot/LNX/android_boot 等别名），
- *   活动 slot 自动探测；同时跳过 AK3 的 init_boot/vendor_boot 自动拆分，避免误刷 init_boot。
+ * - BLOCK=boot、IS_SLOT_DEVICE=1、SLOT_SELECT=active：目标固定为 boot 分区（兼容 boot/LNX/android_boot 等别名），
+ *   活动槽自动加后缀；显式固定刷活动槽，避免 AK3 在 /postinstall/tmp 存在时自动翻成 inactive；
+ *   同时跳过 AK3 的 init_boot/vendor_boot 自动拆分，避免误刷 init_boot。
  *   探测失败 ak3-core.sh 会 abort，不会写错分区；
  * - do.systemless=0：不依赖 Magisk 环境，TWRP / 电脑端工具 / root 后 App 内刷入都可用。
  */
@@ -131,7 +132,8 @@ class AnyKernel3Packer(private val context: Context) {
 
         # boot shell variables
         BLOCK=boot;
-        IS_SLOT_DEVICE=auto;
+        IS_SLOT_DEVICE=1;
+        SLOT_SELECT=active;
         RAMDISK_COMPRESSION=auto;
         PATCH_VBMETA_FLAG=auto;
 
