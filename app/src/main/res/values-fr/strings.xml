@@ -164,6 +164,16 @@
 
     <string name="safety_note">Cette application ne produit et ne vérifie que le zip flashable. Elle n\'écrit jamais dans une partition.</string>
 
+    <string name="setup_title">Initialisation</string>
+    <string name="setup_intro">Première utilisation : installez un conteneur, puis au moins une chaîne d\'outils de branche noyau.</string>
+    <string name="setup_container_step">Installer le conteneur</string>
+    <string name="setup_container_ready">Conteneur prêt</string>
+    <string name="setup_install_container">Installer le conteneur</string>
+    <string name="setup_toolchain_step">Installer la chaîne d\'outils</string>
+    <string name="setup_toolchain_hint">Sélectionnez au moins une branche noyau</string>
+    <string name="setup_install_toolchain">Installer la chaîne d\'outils</string>
+    <string name="setup_container_required">Terminez d\'abord l\'installation du conteneur</string>
+    <string name="setup_toolchain_ready">Chaîne d\'outils installée pour %1$d branche(s)</string>
     <string name="guide_title">Avant de commencer</string>
     <string name="guide_intro">Les compilations longues ont besoin du système. Ces réglages sont recommandés :</string>
     <string name="guide_notification">Notifications : la progression et le résultat s\'y affichent</string>

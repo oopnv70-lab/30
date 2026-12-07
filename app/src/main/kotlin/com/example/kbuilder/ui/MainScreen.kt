@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kbuilder.R
 import com.example.kbuilder.core.PermissionsHelper
+import com.example.kbuilder.core.ContainerState
 import com.example.kbuilder.core.ShizukuManager
 import com.example.kbuilder.core.ShizukuStatus
 import com.example.kbuilder.ui.pages.CompilePage
@@ -63,6 +64,7 @@ import com.example.kbuilder.ui.pages.DownloadPage
 import com.example.kbuilder.ui.pages.HomePage
 import com.example.kbuilder.ui.pages.ImportsPage
 import com.example.kbuilder.ui.pages.SettingsPage
+import com.example.kbuilder.ui.pages.SetupPage
 import com.example.kbuilder.ui.pages.TerminalPage
 import com.example.kbuilder.ui.pages.TasksPage
 import kotlinx.coroutines.delay
@@ -149,6 +151,20 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
     BackHandler(enabled = showTerminal) { showTerminal = false }
 
     LaunchedEffect(Unit) { viewModel.refresh() }
+
+    // 强制引导：未装容器或没有任何工具链时占满界面，不进入主界面
+    val setupRequired = state.containerState != ContainerState.READY ||
+        state.installedBranches.isEmpty()
+    if (setupRequired) {
+        SetupPage(
+            state = state,
+            onSelectDistro = viewModel::selectDistro,
+            onInstallContainer = viewModel::installContainer,
+            onInstallToolchain = viewModel::installToolchain,
+            onCancelToolchain = viewModel::cancelToolchainInstall,
+        )
+        return
+    }
 
     if (showTerminal) {
         TerminalPage(

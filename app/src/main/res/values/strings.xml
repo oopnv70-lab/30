@@ -164,6 +164,16 @@
 
     <string name="safety_note">本应用只产出并校验刷机包，不会写入任何分区。</string>
 
+    <string name="setup_title">初始化</string>
+    <string name="setup_intro">首次使用需要先安装容器，并至少安装一个内核分支的编译工具链。</string>
+    <string name="setup_container_step">安装容器</string>
+    <string name="setup_container_ready">容器已就绪</string>
+    <string name="setup_install_container">安装容器</string>
+    <string name="setup_toolchain_step">安装编译工具链</string>
+    <string name="setup_toolchain_hint">至少选择一个内核分支</string>
+    <string name="setup_install_toolchain">安装工具链</string>
+    <string name="setup_container_required">请先完成容器安装</string>
+    <string name="setup_toolchain_ready">已安装 %1$d 个分支的工具链</string>
     <string name="guide_title">使用前准备</string>
     <string name="guide_intro">长时间编译需要系统配合，建议先处理这几项：</string>
     <string name="guide_notification">通知权限：构建进度与结果通过通知展示</string>

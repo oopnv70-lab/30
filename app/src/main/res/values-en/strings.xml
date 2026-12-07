@@ -164,6 +164,16 @@
 
     <string name="safety_note">This app only produces and verifies the flashable zip. It never writes to any partition.</string>
 
+    <string name="setup_title">Setup</string>
+    <string name="setup_intro">First run needs a container, then at least one kernel branch toolchain.</string>
+    <string name="setup_container_step">Install container</string>
+    <string name="setup_container_ready">Container ready</string>
+    <string name="setup_install_container">Install container</string>
+    <string name="setup_toolchain_step">Install toolchain</string>
+    <string name="setup_toolchain_hint">Select at least one kernel branch</string>
+    <string name="setup_install_toolchain">Install toolchain</string>
+    <string name="setup_container_required">Finish container setup first</string>
+    <string name="setup_toolchain_ready">Toolchain installed for %1$d branch(es)</string>
     <string name="guide_title">Before you start</string>
     <string name="guide_intro">Long builds need system cooperation. These items are recommended:</string>
     <string name="guide_notification">Notifications: progress and results are shown there</string>
