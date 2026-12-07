@@ -216,6 +216,9 @@
     <string name="source_provider">Source</string>
     <string name="source_aosp">AOSP</string>
     <string name="source_oneplus">OnePlus</string>
+    <string name="source_xiaomi">Xiaomi</string>
+    <string name="source_redmi">Redmi</string>
+    <string name="not_supported_yet">Pas encore pris en charge, prévu dans une version ultérieure</string>
     <string name="next_step">Suivant</string>
     <string name="previous_step">Retour</string>
     <string name="aosp_branch_title">Branches Android</string>

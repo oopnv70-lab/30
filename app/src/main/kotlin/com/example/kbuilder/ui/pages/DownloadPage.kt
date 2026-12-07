@@ -136,6 +136,28 @@ fun DownloadPage(
                     )
                 }
                 Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TextButton(
+                        onClick = {
+                            Toast.makeText(context, R.string.not_supported_yet, Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.source_xiaomi))
+                    }
+                    TextButton(
+                        onClick = {
+                            Toast.makeText(context, R.string.not_supported_yet, Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.source_redmi))
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = if (state.sourceProvider == "oneplus") {
                         stringResource(R.string.oneplus_source_note)

@@ -216,6 +216,9 @@
     <string name="source_provider">源码来源</string>
     <string name="source_aosp">原生安卓</string>
     <string name="source_oneplus">一加</string>
+    <string name="source_xiaomi">小米</string>
+    <string name="source_redmi">红米</string>
+    <string name="not_supported_yet">暂未支持，后续版本加入</string>
     <string name="next_step">下一步</string>
     <string name="previous_step">上一步</string>
     <string name="aosp_branch_title">原生安卓分支</string>
