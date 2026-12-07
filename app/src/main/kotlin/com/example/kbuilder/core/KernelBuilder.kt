@@ -594,6 +594,26 @@ class KernelBuilder(private val context: Context) {
             fi
             $scopeBlocks
             $ltoBlock
+            # 标准 GKI 编译参数（Kleaf 默认）：KCFLAGS 宏、AFDO profile、KMI 裁剪
+            export KCFLAGS="-D__ANDROID_COMMON_KERNEL__"
+            if [ -f gki/aarch64/afdo/kernel.afdo ]; then
+              export CLANG_AUTOFDO_PROFILE="${'$'}PWD/gki/aarch64/afdo/kernel.afdo"
+              echo "==> 使用标准 GKI AFDO profile"
+            fi
+            KMI_SYMBOLS=""
+            if [ -f gki/aarch64/symbols/base ]; then
+              KMI_SYMBOLS=gki/aarch64/symbols/base
+            elif [ -f android/abi_gki_aarch64 ]; then
+              KMI_SYMBOLS=android/abi_gki_aarch64
+            fi
+            if [ -n "${'$'}KMI_SYMBOLS" ]; then
+              cat "${'$'}KMI_SYMBOLS" > out/abi_symbollist.raw 2>/dev/null || true
+              if [ -s out/abi_symbollist.raw ]; then
+                ./scripts/config --file out/.config -e TRIM_UNUSED_KSYMS --set-str UNUSED_KSYMS_WHITELIST out/abi_symbollist.raw
+                make O=out ARCH=arm64 $llvm $py olddefconfig >/dev/null 2>&1
+                echo "==> 已启用标准 GKI KMI 裁剪（${'$'}KMI_SYMBOLS）"
+              fi
+            fi
             echo "==> 编译 ${options.target.fileName}（-j${options.jobs}）"
             make O=out ARCH=arm64 $llvm $py -j${options.jobs} ${options.target.fileName}
             $afterBuildBlock
