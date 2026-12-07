@@ -224,6 +224,9 @@
     <string name="aosp_source_note">按标准 GKI 配置编译，使用上方选择的下载源</string>
     <string name="oneplus_source_note">来自 OnePlusOSS 官方开源仓库，仅支持 GitHub</string>
     <string name="oneplus_license_note">源码由 OnePlusOSS 发布，许可 GPL-2.0 WITH Linux-syscall-note</string>
+    <string name="oneplus_full_build">完整构建</string>
+    <string name="oneplus_full_build_title">一加官方完整构建（%1$s）</string>
+    <string name="oneplus_full_build_hint">在容器终端执行以下命令（需约 25GB 磁盘、8GB 内存）。产物为官方结构内核，可避免“只出 Image、开机失败”的问题。</string>
     <string name="compat_options">兼容选项</string>
     <string name="strip_test_task_ux">去除 test_task_ux 重复导出</string>
     <string name="strip_test_task_ux_hint">一加 COS/OOS16 内核补丁重复导出该符号，会导致刷入后无限重启；默认关闭，受影响机型才开</string>

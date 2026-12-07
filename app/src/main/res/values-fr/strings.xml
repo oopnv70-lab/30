@@ -224,6 +224,9 @@
     <string name="aosp_source_note">Compilé avec la configuration GKI standard, via la source sélectionnée ci-dessus</string>
     <string name="oneplus_source_note">Dépôts officiels OnePlusOSS, GitHub uniquement</string>
     <string name="oneplus_license_note">Publié par OnePlusOSS sous GPL-2.0 WITH Linux-syscall-note</string>
+    <string name="oneplus_full_build">Compilation complète</string>
+    <string name="oneplus_full_build_title">Compilation officielle OnePlus complète (%1$s)</string>
+    <string name="oneplus_full_build_hint">Exécutez ces commandes dans le terminal du conteneur (≈25 Go de disque et 8 Go de RAM). Produit un noyau à structure officielle, évitant le problème « l\'image compile mais ne démarre pas ».</string>
     <string name="compat_options">Compatibilité</string>
     <string name="strip_test_task_ux">Supprimer l\'export double de test_task_ux</string>
     <string name="strip_test_task_ux_hint">Les correctifs noyau OnePlus COS/OOS16 exportent ce symbole deux fois, ce qui provoque une boucle de démarrage après le flash ; désactivé par défaut</string>

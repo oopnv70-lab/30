@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import com.example.kbuilder.R
 import com.example.kbuilder.core.CompileTarget
 import com.example.kbuilder.core.KernelBranch
+import com.example.kbuilder.core.OnePlusKernels
+import com.example.kbuilder.core.VendorBuildPlanner
 import com.example.kbuilder.core.ContainerState
 import com.example.kbuilder.ui.HomeUiState
 import kotlinx.coroutines.delay
@@ -69,6 +71,9 @@ fun CompilePage(
     var jobsWarning by remember { mutableStateOf<Int?>(null) }
     var pendingDeleteTarget by remember { mutableStateOf<CompileTarget?>(null) }
     var toolchainDialog by remember { mutableStateOf(false) }
+    var fullBuildScript by remember { mutableStateOf<String?>(null) }
+    var fullBuildCheck by remember { mutableStateOf<VendorBuildPlanner.Check?>(null) }
+    var fullBuildTitle by remember { mutableStateOf("") }
     LaunchedEffect(state.building) {
         while (state.building) {
             now = System.currentTimeMillis()
@@ -295,6 +300,20 @@ fun CompilePage(
                         if (state.building) R.string.building else R.string.start_build,
                     ),
                 )
+            }
+            val onePlus = OnePlusKernels.find(state.compileTarget.dir)
+            if (onePlus?.supportsFullBuild == true) {
+                Spacer(Modifier.width(8.dp))
+                TextButton(
+                    onClick = {
+                        fullBuildCheck = VendorBuildPlanner.checkResources(context)
+                        fullBuildScript = VendorBuildPlanner.script(onePlus, state.buildJobs)
+                        fullBuildTitle = onePlus.model
+                    },
+                    enabled = !state.building,
+                ) {
+                    Text(stringResource(R.string.oneplus_full_build))
+                }
             }
             if (state.building) {
                 Spacer(Modifier.width(8.dp))
@@ -554,6 +573,58 @@ fun CompilePage(
                 },
             )
         }
+    }
+
+    if (fullBuildScript != null) {
+        AlertDialog(
+            onDismissRequest = { fullBuildScript = null },
+            title = { Text(stringResource(R.string.oneplus_full_build_title, fullBuildTitle)) },
+            text = {
+                Column {
+                    fullBuildCheck?.let {
+                        Text(
+                            text = it.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (it.ok) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.oneplus_full_build_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SelectionContainer {
+                        Text(
+                            text = fullBuildScript.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(fullBuildScript.orEmpty()))
+                        Toast.makeText(context, R.string.toast_copied, Toast.LENGTH_SHORT).show()
+                        fullBuildScript = null
+                    },
+                ) {
+                    Text(stringResource(R.string.copy_log))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { fullBuildScript = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 
