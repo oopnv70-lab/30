@@ -140,6 +140,20 @@ class AnyKernel3Packer(private val context: Context) {
         # import functions/variables and setup patching - see for reference (DO NOT REMOVE)
         . tools/ak3-core.sh;
 
+        # GKI boot 只有 kernel、没有 ramdisk（ramdisk 在 init_boot/vendor_boot），
+        # AK3 的 unpack_ramdisk 会报 No ramdisk found 并 abort；本包只替换 kernel，跳过
+        unpack_ramdisk() { :; }
+
+        # 只读检测 recovery 是否独立分区：独立则只写 boot；嵌入（在 boot ramdisk 内）也仅替换 kernel，ramdisk 原样
+        RECOVERY_MODE=embedded;
+        for p in /dev/block/bootdevice/by-name /dev/block/by-name /dev/block/platform/*/by-name; do
+          if [ -e "${'$'}p/recovery" ] || [ -e "${'$'}p/recovery_a" ] || [ -e "${'$'}p/recovery_b" ]; then
+            RECOVERY_MODE=independent;
+            break;
+          fi
+        done
+        ui_print " " "Recovery: ${'$'}RECOVERY_MODE";
+
         # boot install
         dump_boot;
         # 同时有 init_boot/vendor_kernel_boot 的设备（一加 Android 13+）：
