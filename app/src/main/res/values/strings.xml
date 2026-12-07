@@ -203,6 +203,15 @@
     <string name="toast_copied">日志已复制</string>
     <string name="source_official_android">Android 官方内核（kernel/common）</string>
     <string name="source_mirror">下载源</string>
+    <string name="source_provider">源码来源</string>
+    <string name="source_aosp">原生安卓</string>
+    <string name="source_oneplus">一加</string>
+    <string name="aosp_branch_title">原生安卓分支</string>
+    <string name="oneplus_source_title">一加内核源码</string>
+    <string name="search_hint">搜索</string>
+    <string name="aosp_source_note">按标准 GKI 配置编译，使用上方选择的下载源</string>
+    <string name="oneplus_source_note">来自 OnePlusOSS 官方开源仓库，仅支持 GitHub</string>
+    <string name="oneplus_license_note">源码由 OnePlusOSS 发布，许可 GPL-2.0 WITH Linux-syscall-note</string>
     <string name="download_kernel">下载内核源码</string>
     <string name="custom_source">自定义源码</string>
     <string name="custom_source_name">目录名（英文）</string>

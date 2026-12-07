@@ -289,6 +289,8 @@ fun MainScreen(viewModel: HomeViewModel = viewModel()) {
                     onSaveCustomMirror = viewModel::saveCustomMirror,
                     onScanTags = viewModel::scanTags,
                     onSelectTag = viewModel::selectTag,
+                    onSelectSourceProvider = viewModel::selectSourceProvider,
+                    onSelectOnePlusKernel = viewModel::selectOnePlusKernel,
                 )
 
                 tab == AppTab.COMPILE -> CompilePage(

@@ -69,6 +69,7 @@ App 只向用户设备提供公开源码的下载地址，**不重新分发内�
 | Android 官方（Google Git） | https://android.googlesource.com/kernel/common | AOSP Common Kernel，分支 5.4–6.18 | 源码许可 GPL-2.0（含 Linux syscall note）；遵守 Google 服务条款 |
 | 清华 TUNA 镜像 | https://mirrors.tuna.tsinghua.edu.cn/git/AOSP/kernel/common | 国内加速，git clone | 遵守 TUNA 公布的使用条款：仅用于获取公开源码，不滥用带宽、不批量抓取；镜像可用性不作保证 |
 | GitHub 镜像（aosp-mirror） | https://github.com/aosp-mirror/kernel_common | 海外加速，tarball 直下 | 源码许可 GPL-2.0；遵守 GitHub 服务条款 |
+| 一加内核源码（OnePlusOSS） | https://github.com/OnePlusOSS | 机型内核仓库，按默认分支拉取 tarball | 源码许可 GPL-2.0 WITH Linux-syscall-note；遵守 GitHub 服务条款；App 内一加列表明示来源与许可 |
 
 说明：
 
@@ -98,4 +99,4 @@ App 只向用户设备提供公开源码的下载地址，**不重新分发内�
 | 日期 | 变更 |
 |---|---|
 | 2026-12-04 | 建立本文件；补入 GPL-3.0 全文 `LICENSE`；记录 Operit 设计参考声明 |
-| 2026-12-07 | 新增 4.1 节：声明内核源码获取源（Android 官方、清华 TUNA 镜像、GitHub aosp-mirror 镜像）及其许可证与镜像站使用约束 |
+| 2026-12-07 | 新增 4.1 节：声明内核源码获取源（Android 官方、清华 TUNA 镜像、GitHub aosp-mirror 镜像）及其许可证与镜像站使用约束；补入一加内核源码（OnePlusOSS） |

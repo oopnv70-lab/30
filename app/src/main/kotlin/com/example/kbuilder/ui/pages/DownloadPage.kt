@@ -46,6 +46,7 @@ import com.example.kbuilder.core.DownloadMode
 import com.example.kbuilder.core.KernelBranch
 import com.example.kbuilder.core.KernelFamily
 import com.example.kbuilder.core.KernelSources
+import com.example.kbuilder.core.OnePlusKernels
 import com.example.kbuilder.core.Toolchains
 import com.example.kbuilder.ui.HomeUiState
 
@@ -70,12 +71,20 @@ fun DownloadPage(
     onSaveCustomMirror: (String, String, String, String) -> Unit,
     onScanTags: () -> Unit,
     onSelectTag: (String?) -> Unit,
+    onSelectSourceProvider: (String) -> Unit,
+    onSelectOnePlusKernel: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var showCustomMirrorDialog by remember { mutableStateOf(false) }
     var showTagDialog by remember { mutableStateOf(false) }
+    var showAospDialog by remember { mutableStateOf(false) }
+    var showOnePlusDialog by remember { mutableStateOf(false) }
+    var aospQuery by remember { mutableStateOf("") }
+    var aospSelected by remember { mutableStateOf(state.toolchainBranch) }
+    var opQuery by remember { mutableStateOf("") }
+    var opSelected by remember { mutableStateOf<String?>(state.onePlusKernelId) }
     var customName by remember { mutableStateOf("") }
     var customUrl by remember { mutableStateOf("") }
     var customBranch by remember { mutableStateOf("") }
@@ -101,57 +110,39 @@ fun DownloadPage(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    text = stringResource(R.string.source),
+                    text = stringResource(R.string.source_provider),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = { showAospDialog = true },
+                    enabled = !state.downloading,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("${stringResource(R.string.source_aosp)} · ${state.toolchainBranch.label}")
+                }
+                Spacer(Modifier.height(6.dp))
+                Button(
+                    onClick = { showOnePlusDialog = true },
+                    enabled = !state.downloading,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    val picked = OnePlusKernels.find(state.onePlusKernelId)?.model
+                    Text(
+                        "${stringResource(R.string.source_oneplus)} · " +
+                            (picked ?: stringResource(R.string.not_selected)),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "${stringResource(R.string.source_mirror)} · ${state.toolchainBranch.label}",
+                    text = if (state.sourceProvider == "oneplus") {
+                        stringResource(R.string.oneplus_source_note)
+                    } else {
+                        stringResource(R.string.aosp_source_note)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(8.dp))
-                KernelFamily.entries.forEach { family ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = !state.downloading) { onSelectFamily(family) }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = state.downloadFamily == family,
-                            onClick = { onSelectFamily(family) },
-                            enabled = !state.downloading,
-                        )
-                        Text(
-                            text = familyLabel(family),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(4.dp))
-                Toolchains.branchesOf(state.downloadFamily).forEach { branch ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = !state.downloading) { onSelectBranch(branch) }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = state.toolchainBranch == branch,
-                            onClick = { onSelectBranch(branch) },
-                            enabled = !state.downloading,
-                        )
-                        Text(
-                            text = branch.label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
 
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -476,6 +467,139 @@ fun DownloadPage(
             confirmButton = {
                 TextButton(onClick = { showTagDialog = false }) {
                     Text(stringResource(R.string.ok))
+                }
+            },
+        )
+    }
+
+    if (showAospDialog) {
+        val branches = KernelBranch.entries.filter {
+            aospQuery.isBlank() || it.label.contains(aospQuery.trim(), ignoreCase = true)
+        }
+        AlertDialog(
+            onDismissRequest = { showAospDialog = false },
+            title = { Text(stringResource(R.string.aosp_branch_title)) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = aospQuery,
+                        onValueChange = { aospQuery = it },
+                        label = { Text(stringResource(R.string.search_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        branches.forEach { branch ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { aospSelected = branch }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = aospSelected == branch,
+                                    onClick = { aospSelected = branch },
+                                )
+                                Text(branch.label, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onSelectBranch(aospSelected)
+                        onSelectSourceProvider("aosp")
+                        showAospDialog = false
+                    },
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAospDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (showOnePlusDialog) {
+        val list = OnePlusKernels.search(opQuery)
+        AlertDialog(
+            onDismissRequest = { showOnePlusDialog = false },
+            title = { Text(stringResource(R.string.oneplus_source_title)) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = opQuery,
+                        onValueChange = { opQuery = it },
+                        label = { Text(stringResource(R.string.search_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        list.forEach { kernel ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { opSelected = kernel.id }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = opSelected == kernel.id,
+                                    onClick = { opSelected = kernel.id },
+                                )
+                                Column {
+                                    Text(kernel.model, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        text = "${kernel.android} · ${kernel.soc}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.oneplus_license_note),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        opSelected?.let {
+                            onSelectOnePlusKernel(it)
+                            onSelectSourceProvider("oneplus")
+                        }
+                        showOnePlusDialog = false
+                    },
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showOnePlusDialog = false }) {
+                    Text(stringResource(R.string.cancel))
                 }
             },
         )

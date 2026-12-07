@@ -20,6 +20,7 @@ import com.example.kbuilder.core.BuildSteps
 import com.example.kbuilder.core.BuildTarget
 import com.example.kbuilder.core.CompileTarget
 import com.example.kbuilder.core.ContainerInstaller
+import com.example.kbuilder.core.OnePlusKernels
 import com.example.kbuilder.core.ContainerManager
 import com.example.kbuilder.core.ContainerState
 import com.example.kbuilder.core.CustomSource
@@ -113,7 +114,11 @@ data class HomeUiState(
     val selectedTag: String? = null,
     val availableTags: List<String> = emptyList(),
     val scanningTags: Boolean = false,
-    val disableLto: Boolean = true,
+    val disableLto: Boolean = false,
+    /** 下载源码来源：aosp（AOSP GKI 分支）或 oneplus（OnePlusOSS 官方内核）。 */
+    val sourceProvider: String = "aosp",
+    /** 选中的一加内核仓库 id（OnePlusKernels.id）。 */
+    val onePlusKernelId: String? = null,
     val skipAk3: Boolean = false,
     val terminalOutput: String = "",
     val terminalRunning: Boolean = false,
@@ -514,8 +519,26 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** 主下载按钮：自定义源走自定义下载，其余走官方分支（可带小版本 tag）。 */
+    fun selectSourceProvider(provider: String) {
+        _state.update { it.copy(sourceProvider = provider) }
+    }
+
+    fun selectOnePlusKernel(id: String) {
+        _state.update { it.copy(onePlusKernelId = id, sourceProvider = "oneplus") }
+    }
+
     fun startDownload() {
         val current = _state.value
+        if (current.sourceProvider == "oneplus") {
+            val kernel = OnePlusKernels.find(current.onePlusKernelId)
+            if (kernel == null) {
+                _state.update { it.copy(downloadLog = "请先选择一加内核源码") }
+                return
+            }
+            // 一加只用 GitHub，走归档包直链（分支名含斜杠，GitHub 接受原样路径）
+            downloadCustomSource(kernel.id, kernel.archiveUrl, kernel.branch, "archive", "oneplus")
+            return
+        }
         if (current.mirrorId == "custom") {
             val url = current.customMirrorUrl?.trim().orEmpty()
             if (url.isEmpty()) {
